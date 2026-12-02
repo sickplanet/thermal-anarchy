@@ -74,6 +74,14 @@ jobs:
             "DHT sensor library" \
             "Adafruit Unified Sensor"
 
+      - name: Restore Arduino build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/thermal-anarchy-build-cache
+          key: thermal-anarchy-${{ matrix.profile }}-${{ runner.os }}-${{ hashFiles('firmware/ThermalAnarchy/**','libraries/**') }}
+          restore-keys: |
+            thermal-anarchy-${{ matrix.profile }}-${{ runner.os }}-
+
       - name: Generate public secrets header
         run: |
           cp libraries/HeatingSecrets/src/HeatingSecrets.example.h \
@@ -97,22 +105,24 @@ jobs:
         run: |
           PROFILE_DEFINE="${{ matrix.profile_define }}"
           echo "Building ${{ matrix.profile }} with -D${PROFILE_DEFINE}"
-          mkdir -p "build/${{ matrix.profile }}"
+          mkdir -p "${RUNNER_TEMP}/thermal-anarchy-build/${{ matrix.profile }}"
+          mkdir -p "${RUNNER_TEMP}/thermal-anarchy-build-cache"
           arduino-cli compile \
             --fqbn esp32:esp32:esp32doit-devkit-v1 \
             --libraries libraries \
             --jobs 32 \
+            --build-cache-path "${RUNNER_TEMP}/thermal-anarchy-build-cache" \
             --build-property "build.extra_flags=-DESP32 -D${PROFILE_DEFINE}" \
             --build-property build.partitions=heater_control \
             --build-property upload.maximum_size=1572864 \
-            --build-path "build/${{ matrix.profile }}" \
+            --build-path "${RUNNER_TEMP}/thermal-anarchy-build/${{ matrix.profile }}" \
             firmware/ThermalAnarchy
-          test -f "build/${{ matrix.profile }}/ThermalAnarchy.ino.bin"
+          test -f "${RUNNER_TEMP}/thermal-anarchy-build/${{ matrix.profile }}/ThermalAnarchy.ino.bin"
 
       - name: Package profile
         shell: bash
         run: |
-          cd "build/${{ matrix.profile }}"
+          cd "${RUNNER_TEMP}/thermal-anarchy-build/${{ matrix.profile }}"
           mv ThermalAnarchy.ino.bin \
             "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin"
           sha256sum "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin" > SHA256
@@ -122,10 +132,10 @@ jobs:
         with:
           name: ${{ matrix.profile }}-${{ needs.version.outputs.version }}
           path: |
-            build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin
-            build/${{ matrix.profile }}/ThermalAnarchy.ino.bootloader.bin
-            build/${{ matrix.profile }}/ThermalAnarchy.ino.partitions.bin
-            build/${{ matrix.profile }}/SHA256
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/ThermalAnarchy.ino.bootloader.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/ThermalAnarchy.ino.partitions.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/SHA256
 
   release:
     needs: [version, build]

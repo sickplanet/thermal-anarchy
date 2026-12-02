@@ -44,7 +44,11 @@ $arduinoCli = Get-Command arduino-cli -ErrorAction SilentlyContinue
 if (-not $arduinoCli) { throw "arduino-cli is required; install it and add it to PATH." }
 
 $sketch = Join-Path $root "firmware\ThermalAnarchy"
-$buildDir = Join-Path $root "build\$Profile"
+$documents = [Environment]::GetFolderPath("MyDocuments")
+$buildRoot = Join-Path $documents "ThermalAnarchy-build"
+$buildDir = Join-Path $buildRoot $Profile
+$buildCache = Join-Path $buildRoot "cache"
+New-Item -ItemType Directory -Force -Path $buildDir,$buildCache | Out-Null
 $partition = Join-Path $sketch "partitions.csv"
 $libraries = Join-Path $root "libraries"
 $pinDefines = ""
@@ -56,7 +60,7 @@ if ($PinConfig) {
 }
 
 $extraFlags = "$profileDefine $pinDefines"
-$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--jobs", "32", "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
+$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--jobs", "32", "--build-cache-path", $buildCache, "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
 Write-Host ("arduino-cli " + ($args -join " "))
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 $process = Start-Process -FilePath $arduinoCli.Source -ArgumentList $args -RedirectStandardOutput (Join-Path $buildDir "build.stdout.log") -RedirectStandardError (Join-Path $buildDir "build.stderr.log") -NoNewWindow -PassThru
