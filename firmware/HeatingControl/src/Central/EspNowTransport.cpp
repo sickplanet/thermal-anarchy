@@ -7,6 +7,9 @@
 #include "HeaterSecurity.h"
 #include <string.h>
 #include <HeatingSecrets.h>
+#include <HeatingCore.h>
+#include "../FirmwareVersion.h"
+#include <esp_system.h>
 
 EspNowTransport* EspNowTransport::instance_=nullptr;
 static const char* psk(){return HC_INSTALLATION_PSK;}
@@ -60,7 +63,7 @@ bool EspNowTransport::sendAuthenticated(const uint8_t mac[6],void*packet,size_t 
 bool EspNowTransport::sendPairAccept(const uint8_t mac[6],uint8_t id,uint32_t rev){HCPairAcceptPacket p{};p.header.type=HC_PAIR_ACCEPT;p.deviceId=id;p.accepted=1;p.configRevision=rev;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCPairAcceptPacket,authTag));}
 bool EspNowTransport::sendAck(const uint8_t mac[6],uint8_t type,uint8_t status,uint32_t rev,uint32_t requestSequence){HCAckPacket p{};p.header.type=HC_ACK;p.acknowledgedType=type;p.status=status;p.configRevision=rev;p.acknowledgedSequence=requestSequence;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCAckPacket,authTag));}
 bool EspNowTransport::sendCentralState(const uint8_t mac[6],uint8_t gatewayId,const HCThermostatSettings &settings){HCCentralStatePacket p{};p.header.type=HC_CENTRAL_STATE;p.gatewayDeviceId=gatewayId;p.settings=settings;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCCentralStatePacket,authTag));}
-bool EspNowTransport::sendCentralTelemetry(const uint8_t mac[6],bool relayOn,bool outputEnabled){HCCentralTelemetryPacket p{};p.header.type=HC_CENTRAL_TELEMETRY;p.gatewayDeviceId=1;p.relayOn=relayOn;p.relayOutputEnabled=outputEnabled;p.uptimeSeconds=millis()/1000UL;p.freeHeap=ESP.getFreeHeap();p.freePsram=ESP.getFreePsram();return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCCentralTelemetryPacket,authTag));}
+bool EspNowTransport::sendCentralTelemetry(const uint8_t mac[6],bool relayOn,bool outputEnabled){HCCentralTelemetryPacket p{};p.header.type=HC_CENTRAL_TELEMETRY;p.gatewayDeviceId=1;p.relayOn=relayOn;p.relayOutputEnabled=outputEnabled;p.uptimeSeconds=millis()/1000UL;p.freeHeap=ESP.getFreeHeap();p.freePsram=ESP.getFreePsram();p.psramSize=ESP.getPsramSize();p.resetReason=(uint32_t)esp_reset_reason();snprintf(p.firmwareVersion,sizeof(p.firmwareVersion),"%s",HC_FIRMWARE_VERSION);return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCCentralTelemetryPacket,authTag));}
 bool EspNowTransport::sendRoomInfo(const uint8_t mac[6],const RegisteredDevice&d){HCRoomInfoPacket p{};p.header.type=HC_ROOM_INFO;p.gatewayDeviceId=1;p.deviceId=d.id;memcpy(p.mac,d.mac,6);p.hasReading=d.lastSeenMs!=0;p.uptimeSeconds=d.uptimeSeconds;p.lastSeenSeconds=p.hasReading?(uint32_t)(millis()-d.lastSeenMs)/1000UL:0;p.rssi=d.rssi;p.hasMemoryInfo=d.hasMemoryInfo&&(uint32_t)(millis()-d.infoReceivedAtMs)<90000UL;p.freeHeap=d.freeHeap;p.freePsram=d.freePsram;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCRoomInfoPacket,authTag));}
 bool EspNowTransport::sendRoomState(const uint8_t mac[6],uint8_t gatewayId,const HCRoomSnapshot &s){
   HCRoomStatePacket p{};p.header.type=HC_ROOM_STATE;p.gatewayDeviceId=gatewayId;

@@ -6,6 +6,7 @@
 #include "RoomBoardConfig.h"
 #include <HeatingSecrets.h>
 #include <HeatingCore.h>
+#include "../FirmwareVersion.h"
 #include <esp_chip_info.h>
 #include <esp_flash.h>
 #include <esp_partition.h>

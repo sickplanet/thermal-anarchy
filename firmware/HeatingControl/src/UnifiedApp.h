@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Profiles.h"
+#include "FirmwareVersion.h"
 #include <HeatingCore.h>
 
 class UnifiedApp {

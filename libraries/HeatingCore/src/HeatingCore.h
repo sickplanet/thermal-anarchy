@@ -2,9 +2,6 @@
 
 #include <stdint.h>
 
-#ifndef HC_FIRMWARE_VERSION
-#define HC_FIRMWARE_VERSION "1.0.0"
-#endif
 
 enum class HeatingProfile : uint8_t {
   Central = 1,
