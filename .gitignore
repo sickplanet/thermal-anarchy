@@ -7,3 +7,4 @@ libraries/HeatingSecrets/src/HeatingSecrets.h
 .vscode/
 .DS_Store
 build/
+build/*
