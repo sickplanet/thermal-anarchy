@@ -1,4 +1,6 @@
-# HeaterControl
+# ThermalAnarchy
+
+![Thermal Anarchy logo](./thermal_anarchy_readme_logo.jpg)
 
 HeaterControl is one Arduino ESP32 firmware platform with four build profiles:
 
