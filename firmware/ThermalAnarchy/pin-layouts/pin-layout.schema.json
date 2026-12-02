@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ThermalAnarchy active pin layout",
+  "type": "object",
+  "required": ["schema", "board_id", "pins"],
+  "properties": {
+    "schema": {"const": 1},
+    "board_id": {"type": "string"},
+    "pins": {
+      "type": "object",
+      "required": ["spi_sck", "spi_mosi"]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # System architecture — unified firmware
 
-- **`HeatingControl.ino`** is the only firmware entry point.
+- **`ThermalAnarchy.ino`** is the only firmware entry point.
 - **Central**, **Room**, **Server**, and **CentralServer** are compile-time profiles.
 
 - **CentralUnit** is the only authority for heater relay decisions, room targets/offsets, thermostat settings and time schedules. It keeps operating when the gateway or router is unavailable.
@@ -23,7 +23,7 @@ ESP-NOW peers use the current radio channel. `HC_ESPNOW_CHANNEL` is retained as 
 
 ## Safety
 
-Check `HC_RELAY_OUTPUT_ENABLED` in `firmware/HeatingControl/src/Central/BoardPins.h`; the Central profile sets it to `1`. The board default is `firmware/HeatingControl/boards/doit_esp32_devkit_v1/board_pins.default.json`. Validate polarity, transistor/relay driver, electrical isolation, fuse and load rating before connecting a heater. The web server is for trusted LAN use; use a VPN rather than port forwarding for remote access.
+Check `HC_RELAY_OUTPUT_ENABLED` in `firmware/ThermalAnarchy/src/Central/BoardPins.h`; the Central profile sets it to `1`. The board default is `firmware/ThermalAnarchy/boards/doit_esp32_devkit_v1/board_pins.default.json`. Validate polarity, transistor/relay driver, electrical isolation, fuse and load rating before connecting a heater. The web server is for trusted LAN use; use a VPN rather than port forwarding for remote access.
 
 ## Compatibility
 

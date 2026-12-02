@@ -21,7 +21,7 @@ bool hcVerifyAuthTag(const char*psk,const uint8_t*packet,size_t length,size_t of
   memset(expected,0,sizeof(expected));return diff==0;
 }
 bool hcDeriveEspNowPmk(const char*psk,uint8_t out[16]){
-  static const uint8_t label[]="HeaterControl ESP-NOW PMK";uint8_t full[32];
+  static const uint8_t label[]="ThermalAnarchy ESP-NOW PMK";uint8_t full[32];
   if(!out||!hcHmacSha256(psk,label,sizeof(label)-1,full))return false;
   memcpy(out,full,16);memset(full,0,sizeof(full));return true;
 }

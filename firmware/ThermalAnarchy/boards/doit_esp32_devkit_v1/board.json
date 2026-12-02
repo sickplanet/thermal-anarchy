@@ -1,0 +1,10 @@
+{
+  "board_id": "doit_esp32_devkit_v1",
+  "chip": "esp32",
+  "flash_bytes": 4194304,
+  "psram": false,
+  "default_partition": "partitions.csv",
+  "pin_layout_default": "board_pins.default.json",
+  "github_update_url": "https://github.com/sickplanet/thermal-anarchy",
+  "release_channel": "dev"
+}

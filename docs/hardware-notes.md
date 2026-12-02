@@ -10,6 +10,6 @@
 
 ## CentralUnit
 
-Use the board default in `firmware/HeatingControl/boards/doit_esp32_devkit_v1/board_pins.default.json` and the profile's Central pin module at `firmware/HeatingControl/src/Central/BoardPins.h`; verify all assignments against physical wiring. The central display controller/panel geometry is independent of the 240 x 280 remote-panel geometry.
+Use the board default in `firmware/ThermalAnarchy/boards/doit_esp32_devkit_v1/board_pins.default.json` and the profile's Central pin module at `firmware/ThermalAnarchy/src/Central/BoardPins.h`; verify all assignments against physical wiring. The central display controller/panel geometry is independent of the 240 x 280 remote-panel geometry.
 
-Check `HC_RELAY_OUTPUT_ENABLED` in `firmware/HeatingControl/src/Central/BoardPins.h`; the consolidated source sets it to `1`. The active board pin map is `firmware/HeatingControl/boards/doit_esp32_devkit_v1/board_pins.default.json`. Never connect mains/heater load until its driver, polarity, isolation, protection and enclosure have been checked physically.
+Check `HC_RELAY_OUTPUT_ENABLED` in `firmware/ThermalAnarchy/src/Central/BoardPins.h`; the consolidated source sets it to `1`. The active board pin map is `firmware/ThermalAnarchy/boards/doit_esp32_devkit_v1/board_pins.default.json`. Never connect mains/heater load until its driver, polarity, isolation, protection and enclosure have been checked physically.

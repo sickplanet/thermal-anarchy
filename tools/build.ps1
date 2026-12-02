@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if($Wizard -or [string]::IsNullOrWhiteSpace($Profile)){
-  Write-Host "HeaterControl firmware wizard" -ForegroundColor Cyan
+  Write-Host "ThermalAnarchy firmware wizard" -ForegroundColor Cyan
   $profileChoice = Read-Host "Profile [Central/Room/Server/CentralServer] (default Central)"
   if([string]::IsNullOrWhiteSpace($profileChoice)){ $profileChoice="Central" }
   if($profileChoice -notin @("Central","Room","Server","CentralServer")){ throw "Invalid profile: $profileChoice" }
@@ -43,8 +43,12 @@ $fqbn = switch($Board){
 $arduinoCli = Get-Command arduino-cli -ErrorAction SilentlyContinue
 if (-not $arduinoCli) { throw "arduino-cli is required; install it and add it to PATH." }
 
-$sketch = Join-Path $root "firmware\HeatingControl"
-$buildDir = Join-Path $root "build\$Profile"
+$sketch = Join-Path $root "firmware\ThermalAnarchy"
+$documents = [Environment]::GetFolderPath("MyDocuments")
+$buildRoot = Join-Path $documents "ThermalAnarchy-build"
+$buildDir = Join-Path $buildRoot $Profile
+$buildCache = Join-Path $buildRoot "cache"
+New-Item -ItemType Directory -Force -Path $buildDir,$buildCache | Out-Null
 $partition = Join-Path $sketch "partitions.csv"
 $libraries = Join-Path $root "libraries"
 $pinDefines = ""
@@ -56,7 +60,7 @@ if ($PinConfig) {
 }
 
 $extraFlags = "$profileDefine $pinDefines"
-$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
+$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--jobs", "32", "--build-cache-path", $buildCache, "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
 Write-Host ("arduino-cli " + ($args -join " "))
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 $process = Start-Process -FilePath $arduinoCli.Source -ArgumentList $args -RedirectStandardOutput (Join-Path $buildDir "build.stdout.log") -RedirectStandardError (Join-Path $buildDir "build.stderr.log") -NoNewWindow -PassThru
@@ -92,7 +96,7 @@ if(-not $Flash -and -not $Wizard){
 
 if($Flash){
   if([string]::IsNullOrWhiteSpace($Port)){ throw "A COM port is required when -Flash is used." }
-  $firmwareBin=Get-ChildItem $buildDir -Filter "HeatingControl.ino.bin" -File -Recurse -ErrorAction Stop | Select-Object -First 1
+  $firmwareBin=Get-ChildItem $buildDir -Filter "ThermalAnarchy.ino.bin" -File -Recurse -ErrorAction Stop | Select-Object -First 1
   Write-Host "Hold BOOT on the $Profile board connected to $Port, tap RESET once if needed, then keep BOOT held." -ForegroundColor Yellow
   $continue=Read-Host "Press ENTER to start upload, or type cancel"
   if($continue -match '^cancel$'){ throw "Upload cancelled." }
@@ -108,7 +112,7 @@ if($UploadLittleFs -and $Profile -in @("Server","CentralServer")){
   $esptool=Get-ChildItem "$env:LOCALAPPDATA\Arduino15\packages\esp32\tools\esptool_py" -Filter "esptool.exe" -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
   if(-not $mklittlefs -or -not $esptool){ throw "mklittlefs or esptool not found." }
   $littleFsBin=Join-Path $buildDir "littlefs.bin"
-  & $mklittlefs.FullName "-c" (Join-Path $root "firmware\HeatingControl\data") "-b" "4096" "-p" "256" "-s" "983040" $littleFsBin
+  & $mklittlefs.FullName "-c" (Join-Path $root "firmware\ThermalAnarchy\data") "-b" "4096" "-p" "256" "-s" "983040" $littleFsBin
   if($LASTEXITCODE -ne 0){ throw "LittleFS image creation failed." }
   Write-Host "Hold BOOT on $Port and tap RESET once for LittleFS upload." -ForegroundColor Yellow
   $fsContinue=Read-Host "Press ENTER to upload LittleFS"

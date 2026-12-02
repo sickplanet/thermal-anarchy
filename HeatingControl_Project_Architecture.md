@@ -207,7 +207,7 @@ A node using `server_relay` is expected to show Wi-Fi connected, Internet disabl
 
 No device may require the user to type the RoomUnitServer IP address manually during normal onboarding. Use two complementary LAN discovery mechanisms:
 
-1. **mDNS service discovery:** RoomUnitServer advertises a stable service such as `_heatingcontrol._tcp.local` with TXT metadata for service schema, server ID, protocol major/minor, hostname and API port. Devices query for this service after they obtain a LAN IP.
+1. **mDNS service discovery:** RoomUnitServer advertises a stable service such as `_ThermalAnarchy._tcp.local` with TXT metadata for service schema, server ID, protocol major/minor, hostname and API port. Devices query for this service after they obtain a LAN IP.
 2. **UDP subnet discovery:** RoomUnitServer periodically emits a small versioned beacon on a dedicated UDP port; unpaired devices may send a discovery request and listen for a response. This is a same-L2/subnet fallback and is not expected to cross VLANs or routed subnets.
 
 The discovery payload should include only public identity/status metadata: service type, server device ID, protocol compatibility, IP/port, current Wi-Fi channel, pairing-window state and a random boot/session nonce. Never broadcast Wi-Fi passwords, ESP-NOW keys, OTA signing material or other secrets.
@@ -402,7 +402,7 @@ namespace HeatingSecrets {
     inline constexpr uint8_t WIFI_CHANNEL = 0; // 0 = follow/detect AP
 
     inline constexpr char GITHUB_OWNER[] = "OWNER";
-    inline constexpr char GITHUB_REPOSITORY[] = "HeatingControl";
+    inline constexpr char GITHUB_REPOSITORY[] = "ThermalAnarchy";
     inline constexpr char RELEASE_CHANNEL[] = "stable";
 
     // Public verification key only. Never put the signing private key here.
@@ -432,7 +432,7 @@ A single web UI change should be able to update network credentials/policy store
 Recommended repository:
 
 ```text
-HeatingControl/
+ThermalAnarchy/
 ├── CentralUnit/
 │   ├── CentralUnit.ino
 │   ├── App.h
@@ -1235,7 +1235,7 @@ This section records the latest agreed decisions and takes precedence over older
 
 ### 20.1 One codebase, build profiles and capabilities
 
-Use one Arduino sketch/project entry point and shared application framework. `HeatingControl.ino` should only instantiate the app and call `begin()`/`loop()`. Build scripts select a profile and board, for example:
+Use one Arduino sketch/project entry point and shared application framework. `ThermalAnarchy.ino` should only instantiate the app and call `begin()`/`loop()`. Build scripts select a profile and board, for example:
 
 ```powershell
 .\tools\build.ps1 -Board doit_esp32_devkit_v1 -Profile Central
@@ -1263,8 +1263,8 @@ Pin assignments are not global constants in shared application code. Every devic
 Recommended source layout:
 
 ```text
-HeatingControl/
-  HeatingControl.ino
+ThermalAnarchy/
+  ThermalAnarchy.ino
   boards/
     doit_esp32_devkit_v1/
       board.json
@@ -1347,7 +1347,7 @@ The Device Manager stores a revisioned cache of every device's exported config, 
 Provide a ZIP backup containing a manifest and one directory per device ID, for example:
 
 ```text
-HeatingControl_Backup_<timestamp>.zip
+ThermalAnarchy_Backup_<timestamp>.zip
   manifest.json
   coordinator/<device-id>/device_info.json
   coordinator/<device-id>/board_pins.config
