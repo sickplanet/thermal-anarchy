@@ -6,6 +6,8 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#include <esp_chip_info.h>
+#include <esp_partition.h>
 #if __has_include(<esp_arduino_version.h>)
 #include <esp_arduino_version.h>
 #endif
@@ -80,9 +82,13 @@ bool HCRoomRadio::sendSensor(uint8_t id,float t,float h,uint32_t uptime){
   HCSensorPacket p{}; p.header.type=HC_SENSOR; p.deviceId=id; p.rawTemperatureC=t; p.humidityPct=h; p.uptimeSeconds=uptime;
   return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCSensorPacket,authTag));
 }
-bool HCRoomRadio::sendNodeInfo(uint8_t id){
+bool HCRoomRadio::sendNodeInfo(uint8_t id,const char*firmwareVersion){
   if(id==0||id>=HC_MAX_ROOMS)return false;
-  HCNodeInfoPacket p{};p.header.type=HC_NODE_INFO;p.deviceId=id;p.freeHeap=ESP.getFreeHeap();p.freePsram=ESP.getFreePsram();
+  HCNodeInfoPacket p{};p.header.type=HC_NODE_INFO;p.deviceId=id;p.freeHeap=ESP.getFreeHeap();p.freePsram=ESP.getFreePsram();p.psramSize=ESP.getPsramSize();
+  p.flashSize=ESP.getFlashChipSize();p.sketchSize=ESP.getSketchSize();p.resetReason=(uint32_t)esp_reset_reason();snprintf(p.firmwareVersion,sizeof(p.firmwareVersion),"%s",firmwareVersion?firmwareVersion:"unknown");
+  snprintf(p.chipModel,sizeof(p.chipModel),"%s","ESP32");snprintf(p.boardModel,sizeof(p.boardModel),"%s","DOIT ESP32 DevKit V1");snprintf(p.sdkVersion,sizeof(p.sdkVersion),"%s",ESP.getSdkVersion());
+  p.chipRevision=ESP.getChipRevision();p.cpuFreqMHz=ESP.getCpuFreqMHz();esp_chip_info_t info{};esp_chip_info(&info);p.cpuCores=info.cores;p.otaSupported=1;
+  snprintf(p.wifiSsid,sizeof(p.wifiSsid),"%s",WiFi.SSID().c_str());snprintf(p.ipAddress,sizeof(p.ipAddress),"%s",WiFi.localIP().toString().c_str());p.wifiRssi=WiFi.RSSI();p.wifiConnected=WiFi.status()==WL_CONNECTED;p.wifiChannel=WiFi.channel();
   return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCNodeInfoPacket,authTag));
 }
 bool HCRoomRadio::sendTime(uint8_t id,uint32_t epoch){
@@ -109,3 +115,14 @@ bool HCRoomRadio::sendScheduleSettings(uint8_t gateway,uint8_t room,const HCRoom
 }
 bool HCRoomRadio::requestState(uint8_t gateway){HCStateRequestPacket p{};p.header.type=HC_STATE_REQUEST;p.gatewayDeviceId=gateway;return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCStateRequestPacket,authTag));}
 bool HCRoomRadio::sendPairWindow(uint8_t gateway,uint8_t seconds){if(seconds<1||seconds>60)return false;HCPairWindowPacket p{};p.header.type=HC_PAIR_WINDOW;p.gatewayDeviceId=gateway;p.seconds=seconds;return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCPairWindowPacket,authTag));}
+bool HCRoomRadio::sendOtaAck(uint8_t status,uint32_t requestSequence){HCAckPacket p{};p.header.type=HC_ACK;p.acknowledgedType=HC_OTA_REQUEST;p.status=status;p.acknowledgedSequence=requestSequence;return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCAckPacket,authTag));}
+bool HCRoomRadio::sendOtaRequest(uint8_t targetDeviceId,const char*assetUrl){if(!assetUrl||!assetUrl[0]||strlen(assetUrl)>=sizeof(HCOtaRequestPacket::assetUrl))return false;HCOtaRequestPacket p{};p.header.type=HC_OTA_REQUEST;p.targetDeviceId=targetDeviceId;snprintf(p.assetUrl,sizeof(p.assetUrl),"%s",assetUrl);return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCOtaRequestPacket,authTag));}
+bool HCRoomRadio::sendPartitionInfo(uint8_t deviceId){
+  HCPartitionInfoPacket p{};p.header.type=HC_PARTITION_INFO;p.deviceId=deviceId;
+  for(esp_partition_type_t type:{ESP_PARTITION_TYPE_APP,ESP_PARTITION_TYPE_DATA}){
+    esp_partition_iterator_t it=esp_partition_find(type,ESP_PARTITION_SUBTYPE_ANY,nullptr);
+    while(it&&p.count<6){const esp_partition_t*part=esp_partition_get(it);if(part){HCPartitionWire&w=p.partitions[p.count++];snprintf(w.name,sizeof(w.name),"%s",part->label);w.type=part->type;w.subtype=part->subtype;w.offset=part->address;w.size=part->size;}it=esp_partition_next(it);}
+    esp_partition_iterator_release(it);
+  }
+  return sendPacket(centralMac_,&p,sizeof(p),offsetof(HCPartitionInfoPacket,authTag));
+}

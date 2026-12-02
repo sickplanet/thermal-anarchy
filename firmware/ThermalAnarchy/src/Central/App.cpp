@@ -136,7 +136,7 @@ void CentralApp::tickControl(){
 void CentralApp::handleRx(){EspNowRxFrame f;while(radio_.pop(f))handleFrame(f);}
 void CentralApp::sendStateToGateway(const uint8_t mac[6]){
   memcpy(stateGatewayMac_,mac,6);
-  statePending_=true;stateCentralPending_=true;stateTelemetryPending_=true;stateRoomInfoPending_=false;stateNextRoom_=0;
+  statePending_=true;stateCentralPending_=true;stateTelemetryPending_=true;statePartitionPending_=false;stateRoomInfoPending_=false;stateRoomPartitionPending_=false;stateNextRoom_=0;
   stateSendAt_=millis()+100;
 }
 void CentralApp::tickGatewayState(){
@@ -151,15 +151,21 @@ void CentralApp::tickGatewayState(){
     if(sent)stateCentralPending_=false;
   }else if(stateTelemetryPending_){
     sent=radio_.sendCentralTelemetry(stateGatewayMac_,relay_.isOn(),relay_.outputEnabled());
-    if(sent){stateTelemetryPending_=false;lastTelemetryMs_=millis();}
+    if(sent){stateTelemetryPending_=false;statePartitionPending_=true;lastTelemetryMs_=millis();}
+  }else if(statePartitionPending_){
+    sent=radio_.sendPartitionInfo(stateGatewayMac_,0);
+    if(sent)statePartitionPending_=false;
   }else{
     while(stateNextRoom_<HC_MAX_ROOMS&&(!rooms_.find(stateNextRoom_)||(stateNextRoom_!=0&&!devices_.byId(stateNextRoom_))))++stateNextRoom_;
     if(stateNextRoom_>=HC_MAX_ROOMS){statePending_=false;return;}
     const uint8_t id=stateNextRoom_;
     const RegisteredDevice*d=id?devices_.byId(id):nullptr;
-    if(stateRoomInfoPending_&&d){
+    if(stateRoomPartitionPending_&&d){
+      sent=radio_.sendPartitionInfo(stateGatewayMac_,*d);
+      if(sent){stateRoomPartitionPending_=false;++stateNextRoom_;}
+    }else if(stateRoomInfoPending_&&d){
       sent=radio_.sendRoomInfo(stateGatewayMac_,*d);
-      if(sent){stateRoomInfoPending_=false;++stateNextRoom_;}
+      if(sent){stateRoomInfoPending_=false;if(d->partitionCount)stateRoomPartitionPending_=true;else ++stateNextRoom_;}
     }else{
       HCRoomSnapshot s{};s.room=*rooms_.find(id);s.schedule=schedules_.get(id);s.exists=1;
       if(id==0){s.rawTemperatureC=local_.temperatureC;s.humidityPct=local_.humidityPct;s.online=local_.valid?1:0;s.rssi=0;}
@@ -212,12 +218,35 @@ void CentralApp::handleFrame(const EspNowRxFrame&f){
   }
   if(h->type==HC_NODE_INFO&&f.length==sizeof(HCNodeInfoPacket)){
     const auto*p=(const HCNodeInfoPacket*)f.data;if(p->deviceId!=source->id)return;
-    source->freeHeap=p->freeHeap;source->freePsram=p->freePsram;source->infoReceivedAtMs=millis();source->hasMemoryInfo=true;return;
+    source->freeHeap=p->freeHeap;source->freePsram=p->freePsram;source->psramSize=p->psramSize;source->flashSize=p->flashSize;source->sketchSize=p->sketchSize;
+    source->resetReason=p->resetReason;memcpy(source->firmwareVersion,p->firmwareVersion,sizeof(source->firmwareVersion));
+    memcpy(source->chipModel,p->chipModel,sizeof(source->chipModel));memcpy(source->boardModel,p->boardModel,sizeof(source->boardModel));memcpy(source->sdkVersion,p->sdkVersion,sizeof(source->sdkVersion));
+    source->chipRevision=p->chipRevision;source->cpuFreqMHz=p->cpuFreqMHz;source->cpuCores=p->cpuCores;source->otaSupported=p->otaSupported;
+    memcpy(source->wifiSsid,p->wifiSsid,sizeof(source->wifiSsid));memcpy(source->ipAddress,p->ipAddress,sizeof(source->ipAddress));
+    source->wifiRssi=p->wifiRssi;source->wifiConnected=p->wifiConnected;source->wifiChannel=p->wifiChannel;
+    source->infoReceivedAtMs=millis();source->hasMemoryInfo=true;return;
+  }
+  if(h->type==HC_PARTITION_INFO&&f.length==sizeof(HCPartitionInfoPacket)){
+    const auto*p=(const HCPartitionInfoPacket*)f.data;if(p->deviceId!=source->id||p->count>6)return;
+    source->partitionCount=p->count;if(p->count)memcpy(source->partitions,p->partitions,sizeof(HCPartitionWire)*p->count);return;
   }
   if(h->type==HC_TIME_SYNC&&f.length==sizeof(HCTimePacket)){
     const auto*p=(const HCTimePacket*)f.data;if(source->id==1&&p->gatewayDeviceId==1)clock_.acceptNtp(p->time);return;
   }
   if(source->id!=1)return;
+  if(h->type==HC_OTA_REQUEST&&f.length==sizeof(HCOtaRequestPacket)){
+    const auto*p=(const HCOtaRequestPacket*)f.data;
+    RegisteredDevice*target=p->targetDeviceId?devices_.byId(p->targetDeviceId):nullptr;
+    if(p->targetDeviceId==0){
+      if(relay_.isOn()){radio_.sendAck(f.mac,HC_OTA_REQUEST,2,config_.revision,h->sequence);log("Remote OTA rejected while boiler relay is on");return;}
+      otaAssetUrl_=p->assetUrl;otaLatestTag_="remote request";otaAvailable_=true;otaRequested_=true;
+      radio_.sendAck(f.mac,HC_OTA_REQUEST,0,config_.revision,h->sequence);log("Remote OTA requested by RoomUnitServer");return;
+    }
+    if(!target||!target->reading.online||!radio_.sendOtaRequest(target->mac,p->targetDeviceId,p->assetUrl)){
+      radio_.sendAck(f.mac,HC_OTA_REQUEST,1,config_.revision,h->sequence);return;
+    }
+    radio_.sendAck(f.mac,HC_OTA_REQUEST,0,config_.revision,h->sequence);log("OTA request forwarded to remote board");return;
+  }
   if(h->type==HC_PAIR_WINDOW&&f.length==sizeof(HCPairWindowPacket)){
     const auto*p=(const HCPairWindowPacket*)f.data;
     if(p->gatewayDeviceId!=1||p->seconds==0||p->seconds>60){radio_.sendAck(f.mac,HC_PAIR_WINDOW,1,config_.revision,h->sequence);return;}
@@ -349,6 +378,13 @@ bool CentralApp::downloadGithubUpdate(){
 void CentralApp::tickOta(){
   uint32_t now=millis();
   if(otaRestartRequested_&&(int32_t)(now-otaRestartAtMs_)>=0){relay_.setDemand(false,true);ESP.restart();return;}
+  if(otaRequested_){
+    if(otaDownloading_)return;
+    if(WiFi.status()!=WL_CONNECTED||relay_.isOn())return;
+    otaRequested_=false;
+    if(!downloadGithubUpdate())log("Remote OTA download failed; current firmware retained");
+    return;
+  }
   if((int32_t)(now-otaCheckAtMs_)<0)return;
   otaCheckAtMs_=now+3600000UL;
   if(checkGithubUpdate())downloadGithubUpdate();

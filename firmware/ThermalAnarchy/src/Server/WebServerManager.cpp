@@ -86,7 +86,7 @@ MrY=
 )EOF";
 }
 
-bool HCWebServerManager::checkGithubUpdate(){
+bool HCWebServerManager::checkGithubUpdate(const char*profileOverride){
   otaStatus_="Checking GitHub...";
   otaAvailable_=false;
   otaLatestTag_.clear();
@@ -122,9 +122,9 @@ bool HCWebServerManager::checkGithubUpdate(){
     if(channelOk){
       String segment=body.substring(tagEnd,nextRelease);
 #if defined(HC_PROFILE_CENTRAL_SERVER)
-      const char*profile="CentralServer";
+      const char*profile=profileOverride?profileOverride:"CentralServer";
 #else
-      const char*profile="Server";
+      const char*profile=profileOverride?profileOverride:"Server";
 #endif
       int namePos=segment.indexOf(String("\"name\":\"")+profile+"-");
       if(namePos>=0){
@@ -200,9 +200,19 @@ bool HCWebServerManager::begin(RoomUnitServerApp&a){app_=&a;if(!HC_WEB_USER[0]||
  server_.on("/api/config",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->configJson());});
  server_.on("/api/rooms",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->roomsJson());});
  server_.on("/api/network",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->networkJson());});
+ server_.on("/api/devices",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->devicesJson());});
  server_.on("/api/command",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->commandJson());});
  server_.on("/api/update/check",HTTP_GET,[this](){if(!authenticate())return;bool available=checkGithubUpdate();String json="{\"ok\":true,\"available\":"+String(available?"true":"false")+",\"tag\":\""+otaLatestTag_+"\",\"status\":\""+otaStatus_+"\"}";server_.send(200,"application/json; charset=utf-8",json);});
  server_.on("/api/update/github",HTTP_POST,[this](){if(!authenticate())return;if(!checkGithubUpdate()){error(404,otaStatus_.c_str());return;}if(!downloadGithubUpdate()){error(503,otaStatus_.c_str());return;}server_.send(200,"application/json; charset=utf-8","{\"ok\":true}");});
+ server_.on("/api/update/device",HTTP_POST,[this](){
+   if(!authenticate())return;if(!server_.hasArg("id")){error(400,"id is required");return;}
+   int id=server_.arg("id").toInt();if(id<0||id>=HC_MAX_ROOMS){error(400,"Invalid device ID");return;}
+   if(id==1){if(!checkGithubUpdate()){error(404,otaStatus_.c_str());return;}if(!downloadGithubUpdate()){error(503,otaStatus_.c_str());return;}server_.send(200,"application/json; charset=utf-8","{\"ok\":true,\"tag\":\""+otaLatestTag_+"\"}");return;}
+   const char*profile=id==0?"Central":"Room";
+   if(!checkGithubUpdate(profile)){error(404,otaStatus_.c_str());return;}
+   if(!app_->requestDeviceUpdate((uint8_t)id,otaLatestAssetUrl_.c_str())){error(503,"Device link unavailable or another CentralUnit command is pending");return;}
+   acceptedCommand();
+ });
  server_.on("/api/refresh",HTTP_POST,[this](){if(!authenticate())return;if(!app_->refreshCentralState()){error(503,"CentralUnit link unavailable");return;}server_.send(202,"application/json; charset=utf-8","{\"ok\":true}");});
  server_.on("/api/room",HTTP_POST,[this](){if(!authenticate())return;if(!server_.hasArg("id")||!server_.hasArg("target")||!server_.hasArg("offset")||!server_.hasArg("name")){error(400,"id, name, target and offset are required");return;}int id=server_.arg("id").toInt();float t=server_.arg("target").toFloat(),o=server_.arg("offset").toFloat();String n=server_.arg("name");if(id<0||id>=HC_MAX_ROOMS||!isfinite(t)||!isfinite(o)||t<5||t>35||o< -5||o>5||!n.length()||n.length()>=HC_NAME_LEN){error(400,"Invalid room setting values");return;}if(!app_->submitRoom(id,t,o,n)){error(503,"Not synchronized, radio unavailable or another command is pending");return;}acceptedCommand();});
  server_.on("/api/thermostat",HTTP_POST,[this](){if(!authenticate())return;int id=server_.arg("selectedRoom").toInt(),mode=server_.arg("mode").toInt();float a=server_.arg("startDiff").toFloat(),b=server_.arg("stopDiff").toFloat();bool w=server_.arg("openWindow")=="1",ss=server_.arg("seasonalAllowed")=="1";if(id<0||id>=HC_MAX_ROOMS||mode<0||mode>2||!app_->submitThermostat(id,mode,a,b,w,ss)){error(400,"Invalid thermostat setting or CentralUnit link unavailable");return;}acceptedCommand();});

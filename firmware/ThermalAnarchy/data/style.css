@@ -172,9 +172,14 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: #3b82f6; }
 .diagnostic-grid > div { font-size: 12px; padding: 9px 11px; }
 .warning-panel { margin: 12px 0; }
 .partition-diagnostics { margin-top: 18px; }
-.partition-chart { display: grid; gap: 7px; margin: 10px 0 14px; }
-.partition-bar { display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
-.partition-bar i { display: block; height: 8px; min-width: 4px; border-radius: 999px; background: linear-gradient(90deg,var(--blue),var(--cyan)); }
+.partition-chart { width: 100%; margin: 10px 0 14px; }
+.partition-labels, .partition-track { display: flex; width: 100%; min-width: 0; }
+.partition-labels { align-items: end; min-height: 28px; margin-bottom: 5px; }
+.partition-labels span { min-width: 0; padding: 0 3px 0 0; color: var(--muted); font-size: 9px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partition-track { height: 12px; overflow: hidden; border: 1px solid #35445a; border-radius: 999px; background: #0b121c; }
+.partition-track i { display: block; min-width: 0; height: 100%; box-shadow: inset -1px 0 #101a28; }
+.partition-track i:first-child { border-radius: 999px 0 0 999px; }
+.partition-track i:last-child { border-radius: 0 999px 999px 0; }
 .partition-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .partition-table th, .partition-table td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; }
 .partition-table th { color: var(--muted); font-size: 10px; letter-spacing: .05em; text-transform: uppercase; }

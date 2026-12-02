@@ -10,6 +10,8 @@
 #include <HeatingCore.h>
 #include "../FirmwareVersion.h"
 #include <esp_system.h>
+#include <esp_chip_info.h>
+#include <esp_partition.h>
 
 EspNowTransport* EspNowTransport::instance_=nullptr;
 static const char* psk(){return HC_INSTALLATION_PSK;}
@@ -63,8 +65,42 @@ bool EspNowTransport::sendAuthenticated(const uint8_t mac[6],void*packet,size_t 
 bool EspNowTransport::sendPairAccept(const uint8_t mac[6],uint8_t id,uint32_t rev){HCPairAcceptPacket p{};p.header.type=HC_PAIR_ACCEPT;p.deviceId=id;p.accepted=1;p.configRevision=rev;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCPairAcceptPacket,authTag));}
 bool EspNowTransport::sendAck(const uint8_t mac[6],uint8_t type,uint8_t status,uint32_t rev,uint32_t requestSequence){HCAckPacket p{};p.header.type=HC_ACK;p.acknowledgedType=type;p.status=status;p.configRevision=rev;p.acknowledgedSequence=requestSequence;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCAckPacket,authTag));}
 bool EspNowTransport::sendCentralState(const uint8_t mac[6],uint8_t gatewayId,const HCThermostatSettings &settings){HCCentralStatePacket p{};p.header.type=HC_CENTRAL_STATE;p.gatewayDeviceId=gatewayId;p.settings=settings;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCCentralStatePacket,authTag));}
-bool EspNowTransport::sendCentralTelemetry(const uint8_t mac[6],bool relayOn,bool outputEnabled){HCCentralTelemetryPacket p{};p.header.type=HC_CENTRAL_TELEMETRY;p.gatewayDeviceId=1;p.relayOn=relayOn;p.relayOutputEnabled=outputEnabled;p.uptimeSeconds=millis()/1000UL;p.freeHeap=ESP.getFreeHeap();p.freePsram=ESP.getFreePsram();p.psramSize=ESP.getPsramSize();p.resetReason=(uint32_t)esp_reset_reason();snprintf(p.firmwareVersion,sizeof(p.firmwareVersion),"%s",HC_FIRMWARE_VERSION);return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCCentralTelemetryPacket,authTag));}
-bool EspNowTransport::sendRoomInfo(const uint8_t mac[6],const RegisteredDevice&d){HCRoomInfoPacket p{};p.header.type=HC_ROOM_INFO;p.gatewayDeviceId=1;p.deviceId=d.id;memcpy(p.mac,d.mac,6);p.hasReading=d.lastSeenMs!=0;p.uptimeSeconds=d.uptimeSeconds;p.lastSeenSeconds=p.hasReading?(uint32_t)(millis()-d.lastSeenMs)/1000UL:0;p.rssi=d.rssi;p.hasMemoryInfo=d.hasMemoryInfo&&(uint32_t)(millis()-d.infoReceivedAtMs)<90000UL;p.freeHeap=d.freeHeap;p.freePsram=d.freePsram;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCRoomInfoPacket,authTag));}
+bool EspNowTransport::sendCentralTelemetry(const uint8_t mac[6],bool relayOn,bool outputEnabled){
+  HCCentralTelemetryPacket p{};p.header.type=HC_CENTRAL_TELEMETRY;p.gatewayDeviceId=1;p.relayOn=relayOn;p.relayOutputEnabled=outputEnabled;
+  p.uptimeSeconds=millis()/1000UL;p.freeHeap=ESP.getFreeHeap();p.freePsram=ESP.getFreePsram();p.psramSize=ESP.getPsramSize();p.resetReason=(uint32_t)esp_reset_reason();
+  snprintf(p.firmwareVersion,sizeof(p.firmwareVersion),"%s",HC_FIRMWARE_VERSION);
+  snprintf(p.chipModel,sizeof(p.chipModel),"%s","ESP32");
+  snprintf(p.boardModel,sizeof(p.boardModel),"%s","DOIT ESP32 DevKit V1");
+  snprintf(p.sdkVersion,sizeof(p.sdkVersion),"%s",ESP.getSdkVersion());
+  p.flashSize=ESP.getFlashChipSize();p.sketchSize=ESP.getSketchSize();p.freeSketchSpace=ESP.getFreeSketchSpace();p.flashSpeedHz=ESP.getFlashChipSpeed();
+  p.chipRevision=ESP.getChipRevision();p.cpuFreqMHz=ESP.getCpuFreqMHz();esp_chip_info_t info{};esp_chip_info(&info);p.cpuCores=info.cores;p.otaSupported=1;
+  snprintf(p.wifiSsid,sizeof(p.wifiSsid),"%s",WiFi.SSID().c_str());snprintf(p.ipAddress,sizeof(p.ipAddress),"%s",WiFi.localIP().toString().c_str());p.wifiRssi=WiFi.RSSI();p.wifiConnected=WiFi.status()==WL_CONNECTED;p.wifiChannel=WiFi.channel();
+  return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCCentralTelemetryPacket,authTag));
+}
+bool EspNowTransport::sendRoomInfo(const uint8_t mac[6],const RegisteredDevice&d){
+  HCRoomInfoPacket p{};p.header.type=HC_ROOM_INFO;p.gatewayDeviceId=1;p.deviceId=d.id;memcpy(p.mac,d.mac,6);p.hasReading=d.lastSeenMs!=0;
+  p.uptimeSeconds=d.uptimeSeconds;p.lastSeenSeconds=p.hasReading?(uint32_t)(millis()-d.lastSeenMs)/1000UL:0;p.rssi=d.rssi;
+  p.hasMemoryInfo=d.hasMemoryInfo&&(uint32_t)(millis()-d.infoReceivedAtMs)<90000UL;p.freeHeap=d.freeHeap;p.freePsram=d.freePsram;p.psramSize=d.psramSize;
+  p.flashSize=d.flashSize;p.sketchSize=d.sketchSize;p.resetReason=d.resetReason;memcpy(p.firmwareVersion,d.firmwareVersion,sizeof(p.firmwareVersion));
+  memcpy(p.chipModel,d.chipModel,sizeof(p.chipModel));memcpy(p.boardModel,d.boardModel,sizeof(p.boardModel));memcpy(p.sdkVersion,d.sdkVersion,sizeof(p.sdkVersion));
+  p.chipRevision=d.chipRevision;p.cpuFreqMHz=d.cpuFreqMHz;p.cpuCores=d.cpuCores;p.otaSupported=d.otaSupported;
+  memcpy(p.wifiSsid,d.wifiSsid,sizeof(p.wifiSsid));memcpy(p.ipAddress,d.ipAddress,sizeof(p.ipAddress));p.wifiRssi=d.wifiRssi;p.wifiConnected=d.wifiConnected;p.wifiChannel=d.wifiChannel;
+  return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCRoomInfoPacket,authTag));
+}
+bool EspNowTransport::sendPartitionInfo(const uint8_t mac[6],uint8_t deviceId){
+  HCPartitionInfoPacket p{};p.header.type=HC_PARTITION_INFO;p.deviceId=deviceId;
+  for(esp_partition_type_t type:{ESP_PARTITION_TYPE_APP,ESP_PARTITION_TYPE_DATA}){
+    esp_partition_iterator_t it=esp_partition_find(type,ESP_PARTITION_SUBTYPE_ANY,nullptr);
+    while(it&&p.count<6){const esp_partition_t*part=esp_partition_get(it);if(part){HCPartitionWire&w=p.partitions[p.count++];snprintf(w.name,sizeof(w.name),"%s",part->label);w.type=part->type;w.subtype=part->subtype;w.offset=part->address;w.size=part->size;}it=esp_partition_next(it);}
+    esp_partition_iterator_release(it);
+  }
+  return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCPartitionInfoPacket,authTag));
+}
+bool EspNowTransport::sendPartitionInfo(const uint8_t mac[6],const RegisteredDevice&device){
+  HCPartitionInfoPacket p{};p.header.type=HC_PARTITION_INFO;p.deviceId=device.id;p.count=device.partitionCount>6?6:device.partitionCount;
+  if(p.count)memcpy(p.partitions,device.partitions,sizeof(HCPartitionWire)*p.count);
+  return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCPartitionInfoPacket,authTag));
+}
 bool EspNowTransport::sendRoomState(const uint8_t mac[6],uint8_t gatewayId,const HCRoomSnapshot &s){
   HCRoomStatePacket p{};p.header.type=HC_ROOM_STATE;p.gatewayDeviceId=gatewayId;
   p.snapshot.deviceId=s.room.deviceId;memcpy(p.snapshot.name,s.room.name,sizeof(p.snapshot.name));
@@ -75,3 +111,4 @@ bool EspNowTransport::sendRoomState(const uint8_t mac[6],uint8_t gatewayId,const
   return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCRoomStatePacket,authTag));
 }
 bool EspNowTransport::sendTime(const uint8_t mac[6],uint8_t gatewayId,uint32_t epoch,uint32_t seq){HCTimePacket p{};p.header.type=HC_TIME_SYNC;p.gatewayDeviceId=gatewayId;p.time.magic=0x4843544D;p.time.unixEpoch=epoch;p.time.sequence=seq;p.time.ntpValid=1;return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCTimePacket,authTag));}
+bool EspNowTransport::sendOtaRequest(const uint8_t mac[6],uint8_t targetDeviceId,const char*assetUrl){if(!assetUrl||!assetUrl[0]||strlen(assetUrl)>=sizeof(HCOtaRequestPacket::assetUrl))return false;HCOtaRequestPacket p{};p.header.type=HC_OTA_REQUEST;p.targetDeviceId=targetDeviceId;snprintf(p.assetUrl,sizeof(p.assetUrl),"%s",assetUrl);return sendAuthenticated(mac,&p,sizeof(p),offsetof(HCOtaRequestPacket,authTag));}
