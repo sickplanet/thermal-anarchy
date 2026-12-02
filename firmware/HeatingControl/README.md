@@ -1,6 +1,6 @@
 # Unified HeaterControl firmware
 
-Build and upload `HeatingControl.ino` as the single application entry point.
+Build and upload `ThermalAnarchy.ino` as the single application entry point.
 
 ```powershell
 .\tools\build.ps1 -Board doit_esp32_devkit_v1 -Profile Central

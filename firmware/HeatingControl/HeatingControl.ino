@@ -1,11 +1,11 @@
 #include "src/UnifiedApp.h"
 
-UnifiedApp heatingControl;
+UnifiedApp thermalAnarchy;
 
 void setup() {
-  heatingControl.begin();
+  thermalAnarchy.begin();
 }
 
 void loop() {
-  heatingControl.loop();
+  thermalAnarchy.loop();
 }

@@ -11,7 +11,7 @@ Profiles:
 - **Room** — room sensor, display and ESP-NOW reporting.
 - **CentralServer** — combined Central and Server capabilities.
 
-The authoritative entry point is `firmware/HeatingControl/HeatingControl.ino`.
+The authoritative entry point is `firmware/ThermalAnarchy/ThermalAnarchy.ino`.
 - Do not make the system dependent on an active Home Assistant instance.
 
 ## 2. Communication and networking

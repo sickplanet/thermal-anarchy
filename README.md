@@ -48,7 +48,7 @@ powershell.exe -ExecutionPolicy Bypass -File .\tools\build.ps1 -Profile Server -
 
 ## Wiring
 
-The default board layout is in [board_pins.default.json](/d:/repos/HeaterControl/firmware/HeatingControl/boards/doit_esp32_devkit_v1/board_pins.default.json). Custom layouts belong in [pin-layouts/](/d:/repos/HeaterControl/firmware/HeatingControl/pin-layouts/).
+The default board layout is in [board_pins.default.json](/d:/repos/HeaterControl/firmware/ThermalAnarchy/boards/doit_esp32_devkit_v1/board_pins.default.json). Custom layouts belong in [pin-layouts/](/d:/repos/HeaterControl/firmware/ThermalAnarchy/pin-layouts/).
 
 - Central ST7789: SCLK GPIO18, MOSI GPIO23, CS GPIO33, DC GPIO27, RST GPIO26
 - Central I2C: SDA GPIO21, SCL GPIO22
@@ -64,7 +64,7 @@ The relay is an external safety critical output. Keep the heater disconnected un
 
 ## Partition layout
 
-All approved 4 MB profiles use [partitions.csv](/d:/repos/HeaterControl/firmware/HeatingControl/partitions.csv):
+All approved 4 MB profiles use [partitions.csv](/d:/repos/HeaterControl/firmware/ThermalAnarchy/partitions.csv):
 
 - OTA 0: 1.5 MiB
 - OTA 1: 1.5 MiB

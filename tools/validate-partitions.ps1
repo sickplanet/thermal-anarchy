@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $tables = Get-ChildItem (Join-Path $root "firmware") -Filter "partitions.csv" -Recurse
-$reference = Get-Content (Join-Path $root "firmware\HeatingControl\partitions.csv")
+$reference = Get-Content (Join-Path $root "firmware\ThermalAnarchy\partitions.csv")
 $failed = $false
 
 foreach ($table in $tables) {

@@ -82,12 +82,12 @@ jobs:
       - name: Register custom partition
         run: |
           mkdir -p "$HOME/.arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions"
-          cp firmware/HeatingControl/partitions.csv \
+          cp firmware/ThermalAnarchy/partitions.csv \
             "$HOME/.arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions/heater_control.csv"
 
       - name: Generate firmware version header
         run: |
-          cat > firmware/HeatingControl/src/FirmwareVersion.h <<EOF
+          cat > firmware/ThermalAnarchy/src/FirmwareVersion.h <<EOF
           #pragma once
           #define HC_FIRMWARE_VERSION "${{ needs.version.outputs.version }}"
           EOF
@@ -105,14 +105,14 @@ jobs:
             --build-property build.partitions=heater_control \
             --build-property upload.maximum_size=1572864 \
             --build-path "build/${{ matrix.profile }}" \
-            firmware/HeatingControl
-          test -f "build/${{ matrix.profile }}/HeatingControl.ino.bin"
+            firmware/ThermalAnarchy
+          test -f "build/${{ matrix.profile }}/ThermalAnarchy.ino.bin"
 
       - name: Package profile
         shell: bash
         run: |
           cd "build/${{ matrix.profile }}"
-          mv HeatingControl.ino.bin \
+          mv ThermalAnarchy.ino.bin \
             "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin"
           sha256sum "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin" > SHA256
 
@@ -122,8 +122,8 @@ jobs:
           name: ${{ matrix.profile }}-${{ needs.version.outputs.version }}
           path: |
             build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin
-            build/${{ matrix.profile }}/HeatingControl.ino.bootloader.bin
-            build/${{ matrix.profile }}/HeatingControl.ino.partitions.bin
+            build/${{ matrix.profile }}/ThermalAnarchy.ino.bootloader.bin
+            build/${{ matrix.profile }}/ThermalAnarchy.ino.partitions.bin
             build/${{ matrix.profile }}/SHA256
 
   release:

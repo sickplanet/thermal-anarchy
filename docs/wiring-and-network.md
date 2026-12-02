@@ -22,7 +22,7 @@ All grounds must be common. TFT BLK is permanently powered from 3V3; disabling t
 
 ## Display options
 
-For Server and Room profiles, use `firmware/HeatingControl/src/Server/RoomBoardConfig.h` and `firmware/HeatingControl/src/Room/RoomBoardConfig.h`:
+For Server and Room profiles, use `firmware/ThermalAnarchy/src/Server/RoomBoardConfig.h` and `firmware/ThermalAnarchy/src/Room/RoomBoardConfig.h`:
 
 ```cpp
 #define HC_DISPLAY_ENABLED 1 // 1 = enabled, 0 = compile display code out
