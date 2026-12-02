@@ -1,0 +1,168 @@
+:root {
+  --bg-canvas: #0b0f17;
+  --bg-surface: #131924;
+  --bg-surface-elevated: #1a2232;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --accent-heat: #f97316;
+  --accent-heat-glow: rgba(249, 115, 22, 0.22);
+  --accent-cool: #38bdf8;
+  --accent-ok: #10b981;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: #e2e8f0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Glassmorphic Top Navbar */
+.glass-nav {
+  background: rgba(19, 25, 36, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #fff;
+  font-size: 1.15rem;
+}
+
+/* Cards */
+.thermo-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.thermo-card:hover {
+  border-color: rgba(56, 189, 248, 0.25);
+}
+
+.central-card {
+  border-top: 3px solid #3b82f6;
+}
+
+.room-card.heating-active {
+  border-color: rgba(249, 115, 22, 0.45);
+  box-shadow: 0 0 24px -8px var(--accent-heat-glow);
+}
+
+.room-card.room-disabled {
+  opacity: 0.68;
+}
+
+/* Raw Temp & Offset Micro Pill */
+.raw-temp-pill {
+  background-color: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-temp-pill strong {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+/* Touch-Friendly Circular Stepper Buttons */
+.btn-stepper {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: rgba(148, 163, 184, 0.25);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-stepper:active {
+  transform: scale(0.92);
+}
+
+.btn-stepper-sm {
+  width: 30px;
+  height: 30px;
+  font-size: 0.8rem;
+}
+
+/* Boiler / Heating Status Badges */
+.status-pill-idle {
+  background-color: rgba(100, 116, 139, 0.2);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.status-pill-heating {
+  background-color: rgba(249, 115, 22, 0.18);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.45);
+  animation: pulseHeat 2s infinite;
+}
+
+.relay-indicator {
+  width: 42px;
+  height: 42px;
+  background-color: rgba(100, 116, 139, 0.16);
+  color: #64748b;
+  transition: all 0.25s ease;
+}
+
+.relay-indicator.active {
+  background-color: rgba(249, 115, 22, 0.2);
+  color: #f97316;
+  box-shadow: 0 0 16px var(--accent-heat-glow);
+}
+
+@keyframes pulseHeat {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(249, 115, 22, 0);
+  }
+}
+
+/* System Info List */
+.sys-info-list .list-group-item {
+  border-color: var(--border-subtle);
+  padding: 0.72rem 1.15rem;
+}
+
+/* Tabular Numbers for Temperatures */
+.display-5, .h2, .h3, .temp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Modal & Form Polish */
+.modal-content {
+  background-color: var(--bg-surface);
+  border-radius: 1rem;
+}
+
+.form-control, .form-select {
+  background-color: #0f1520;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.form-control:focus, .form-select:focus {
+  background-color: #0f1520;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
+}
+
+/* Mobile Adjustments */
+@media (max-width: 575.98px) {
+  .display-5 {
+    font-size: 2.15rem;
+  }
+  .raw-temp-pill {
+    font-size: 0.68rem;
+  }
+}

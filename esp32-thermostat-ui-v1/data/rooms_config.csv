@@ -1,0 +1,5 @@
+id,nodeId,name,enabled,targetTemp,ecoTemp,hysteresis,offset,humOffset,valveType
+room_1,NODE_LIVING,"Living Room",1,22.5,19.5,0.3,-0.4,0,zone_relay
+room_2,NODE_BEDROOM,"Master Bedroom",1,20.5,18.0,0.3,0.2,-1,trv
+room_3,NODE_KIDS,"Kids Room",1,22.0,19.0,0.2,-0.3,0,trv
+room_4,NODE_BATH,"Bathroom",0,23.0,19.0,0.4,-0.6,2,none

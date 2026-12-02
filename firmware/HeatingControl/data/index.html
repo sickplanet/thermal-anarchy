@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>HeaterControl</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-heat" viewBox="0 0 24 24"><path d="M12 3v10.5a4 4 0 1 0 4 3.9c0-1.6-.8-3-2-3.7V3a1 1 0 0 0-2 0Z"/><path d="M9 5V3a4 4 0 0 1 8 0v9.2a7 7 0 1 1-8 0V8"/></symbol>
+    <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-3 7-6.5 0-3.3-2-5.8-4-7.5.2 2-1 3-2 3-2-2-1-5-1-8-4 3-7 7-7 12.5C5 19 7.6 22 12 22Z"/><path d="M9 18c0-2 1.5-3.5 3-5 0 2.5 3 3.5 3 5a3 3 0 0 1-6 0Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+    <symbol id="i-room" viewBox="0 0 24 24"><path d="M4 20V4h16v16H4Zm4 0V8h8v12M13 14h.01"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0M9 15a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5 9a7 7 0 0 1 12-3l3 3M19 15a7 7 0 0 1-12 3l-3-3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#dashboard" aria-label="HeaterControl dashboard">
+        <span class="brand-icon"><svg class="icon"><use href="#i-heat"/></svg></span>
+        <span><strong>Heater<span>Control</span></strong><small>LOCAL THERMOSTAT</small></span>
+      </a>
+      <div class="top-actions">
+        <span class="connection-badge" id="relayBadge" role="status"><svg class="icon"><use href="#i-fire"/></svg><span id="relayBadgeText">Relay unknown</span></span>
+        <span class="connection-badge" id="headerStatus" role="status"><span class="status-dot"></span><span id="headerStatusText">Connecting</span></span>
+        <button class="button button-quiet icon-button" id="refreshButton" type="button" aria-label="Refresh dashboard" title="Refresh dashboard"><svg class="icon"><use href="#i-refresh"/></svg></button>
+        <button class="button button-secondary" id="networkButton" type="button"><svg class="icon"><use href="#i-network"/></svg><span>Network</span></button>
+        <button class="button button-quiet" id="logoutButton" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout" id="dashboard">
+    <div class="page-heading">
+      <div><p class="eyebrow">YOUR HOME, AT A GLANCE</p><h1>Heating dashboard</h1><p class="subtitle">Monitor rooms and manage your heating locally.</p></div>
+      <div class="last-updated" id="lastUpdated">Waiting for gateway</div>
+    </div>
+    <div class="banner hidden" id="connectionWarning" role="status"></div>
+    <div class="dashboard-grid">
+      <div class="sidebar">
+        <section class="card central-card" aria-labelledby="centralTitle">
+          <div class="card-header">
+            <div class="title-group"><span class="section-icon blue"><svg class="icon"><use href="#i-home"/></svg></span><div><h2 id="centralTitle">Central Unit</h2><p id="controlRoomLabel">Waiting for controller settings</p></div></div>
+            <div class="room-actions"><span class="badge muted" id="centralBadge">UNKNOWN</span><button class="button button-quiet icon-button" id="centralInfoButton" type="button" aria-label="CentralUnit system information" title="CentralUnit system information"><svg class="icon"><use href="#i-info"/></svg></button><button class="button button-quiet icon-button" id="centralGearButton" type="button" aria-label="Central room settings" title="Central room settings"><svg class="icon"><use href="#i-settings"/></svg></button></div>
+          </div>
+          <div class="card-body">
+            <div class="central-readings">
+              <div class="reading-box">
+                <span class="field-caption">CENTRAL TEMPERATURE</span>
+                <div class="big-reading"><span id="centralTemp">--</span><span class="unit">°C</span></div>
+                <span class="raw-pill" id="centralRaw">Raw -- · Offset --</span>
+              </div>
+              <div class="reading-box">
+                <span class="field-caption">BASE TARGET</span>
+                <div class="big-reading"><span id="centralTarget">--</span><span class="unit">°C</span></div>
+                <span class="reading-note" id="centralHumidity">Humidity --</span>
+              </div>
+            </div>
+            <div class="mode-summary"><div><span class="field-caption">SYSTEM OPERATING MODE</span><strong id="modeValue">--</strong></div><button class="button button-secondary button-small" id="heatingButton" type="button"><svg class="icon"><use href="#i-settings"/></svg> Settings</button></div>
+            <div class="mode-selector" role="group" aria-label="System operating mode">
+              <button type="button" data-mode="2">Auto</button><button type="button" data-mode="1">On</button><button type="button" data-mode="0">Off</button>
+            </div>
+            <p class="hint" id="seasonStatus">Seasonal state unavailable</p>
+            <p class="hint">On requests continuous heat while sensor, window and relay protections allow it.</p>
+            <div class="info-panel relay-panel"><span class="relay-indicator" id="relayIndicator"><svg class="icon"><use href="#i-fire"/></svg></span><div><strong id="relayStatus">Boiler relay: unknown</strong><p id="relayDescription">Waiting for CentralUnit telemetry.</p></div></div>
+            <button class="button button-outline button-wide" id="centralSettingsButton" type="button" disabled>Configure central room</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="systemTitle">
+          <div class="card-header"><div class="title-group"><span class="section-icon cyan"><svg class="icon"><use href="#i-network"/></svg></span><div><h2 id="systemTitle">ESP32 System Info</h2><p>RoomUnitServer gateway</p></div></div><button class="text-button" id="detailsButton" type="button">Details</button></div>
+          <dl class="status-list">
+            <div><dt>Router Wi-Fi</dt><dd id="wifiStatus">--</dd></div>
+            <div><dt>Gateway address</dt><dd id="ipStatus">--</dd></div>
+            <div><dt>Gateway MAC</dt><dd id="macStatus">--</dd></div>
+            <div><dt>Free heap</dt><dd id="heapStatus">--</dd></div>
+            <div><dt>Fallback access point</dt><dd id="apStatus">--</dd></div>
+            <div><dt>Central connection</dt><dd id="radioStatus">--</dd></div>
+            <div><dt>Gateway sensor</dt><dd id="gatewaySensor">--</dd></div>
+            <div><dt>Time synchronization</dt><dd id="timeStatus">--</dd></div>
+            <div><dt>Uptime</dt><dd id="uptimeStatus">--</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <div class="main-content">
+        <section aria-labelledby="roomsTitle">
+          <div class="section-heading">
+            <div><p class="eyebrow">YOUR SPACES</p><h2 id="roomsTitle">Connected rooms <span class="count" id="roomCount">0</span></h2><p class="subtitle">Calibrated readings, base targets and room settings.</p></div>
+            <button class="button button-secondary" id="pairButton" type="button"><svg class="icon"><use href="#i-plus"/></svg> Pair room node</button>
+          </div>
+          <div class="room-grid" id="roomGrid"><div class="empty-state">Loading room snapshots…</div></div>
+          <p class="section-footnote">Base targets can be overridden by a room’s daily schedule. Offline or stale readings are not live.</p>
+        </section>
+        <section class="card quick-card" aria-labelledby="quickTitle">
+          <div><p class="eyebrow">CONTROL &amp; CONFIGURATION</p><h2 id="quickTitle">System settings</h2><p class="subtitle">Changes are saved on CentralUnit after it acknowledges them.</p></div>
+          <div class="quick-actions">
+            <button class="quick-action" id="quickHeating" type="button"><span class="section-icon blue"><svg class="icon"><use href="#i-settings"/></svg></span><span><strong>Heating controls</strong><small>Mode, controlling room and hysteresis</small></span><span aria-hidden="true">›</span></button>
+            <button class="quick-action" id="quickNetwork" type="button"><span class="section-icon cyan"><svg class="icon"><use href="#i-network"/></svg></span><span><strong>Network &amp; maintenance</strong><small>Wi-Fi, diagnostics and firmware</small></span><span aria-hidden="true">›</span></button>
+            <button class="quick-action" id="notificationsButton" type="button"><span class="section-icon blue"><svg class="icon"><use href="#i-info"/></svg></span><span><strong>Enable notifications</strong><small>Browser notifications while this page is open</small></span><span aria-hidden="true">›</span></button>
+          </div>
+        </section>
+      </div>
+    </div>
+    <footer>HeaterControl · Local operation · CentralUnit controls heating<br>Use a trusted network. Do not expose this service directly to the Internet.</footer>
+  </main>
+
+  <dialog id="roomDialog" aria-labelledby="roomDialogTitle">
+    <div class="dialog-header"><div><p class="eyebrow">ROOM SETTINGS</p><h2 id="roomDialogTitle">Configure room</h2><p class="subtitle" id="roomDialogSubtitle"></p></div><button class="button button-quiet icon-button" type="button" data-close="roomDialog" aria-label="Close room settings"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-body">
+      <form id="roomForm">
+        <input type="hidden" name="id" id="roomId">
+        <div class="form-grid">
+          <label class="field"><span>Room name</span><input name="name" id="roomName" maxlength="19" required><small>Up to 19 UTF-8 bytes.</small></label>
+          <label class="field"><span>Base target (°C)</span><input type="number" name="target" id="roomTarget" min="5" max="35" step="0.1" required></label>
+          <label class="field"><span>Temperature offset (°C)</span><input type="number" name="offset" id="roomOffset" min="-5" max="5" step="0.1" required><small>Applied once by CentralUnit.</small></label>
+          <div class="preview"><span class="field-caption">CALIBRATED PREVIEW</span><strong id="roomPreview">--</strong><small>Raw reading + offset</small></div>
+        </div>
+        <p class="hint">A daily schedule can replace this base target while the controller has valid time.</p>
+        <div class="form-actions"><button class="button button-primary" type="submit">Save room settings</button><span class="result" id="roomResult" role="status"></span></div>
+      </form>
+      <div class="divider"></div>
+      <form id="scheduleForm">
+        <div class="form-title"><div><h3>Daily schedule</h3><p class="hint">One day/night schedule for this room, repeated daily.</p></div><label class="switch-label"><input type="checkbox" name="enabled" id="scheduleEnabled"><span>Enabled</span></label></div>
+        <input type="hidden" name="id" id="scheduleId">
+        <div class="form-grid">
+          <label class="field"><span>Day starts</span><input type="time" name="dayStart" id="dayStart" required></label>
+          <label class="field"><span>Day target (°C)</span><input type="number" name="dayTarget" id="dayTarget" min="5" max="35" step="0.1" required></label>
+          <label class="field"><span>Night starts</span><input type="time" name="nightStart" id="nightStart" required></label>
+          <label class="field"><span>Night target (°C)</span><input type="number" name="nightTarget" id="nightTarget" min="5" max="35" step="0.1" required></label>
+        </div>
+        <p class="hint">CentralUnit needs valid RTC or NTP time for schedules. The gateway NTP indicator alone does not confirm CentralUnit clock validity.</p>
+        <div class="form-actions"><button class="button button-secondary" type="submit">Save schedule</button><span class="result" id="scheduleResult" role="status"></span></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="heatingDialog" aria-labelledby="heatingDialogTitle">
+    <div class="dialog-header"><div><p class="eyebrow">CENTRAL UNIT</p><h2 id="heatingDialogTitle">Heating controls</h2><p class="subtitle">CentralUnit is authoritative for these settings.</p></div><button class="button button-quiet icon-button" type="button" data-close="heatingDialog" aria-label="Close heating controls"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-body"><form id="heatingForm">
+      <div class="form-grid">
+        <label class="field"><span>Controlling room</span><select name="selectedRoom" id="controlRoom" required></select><small>The configured selection; controller fallback is not reported.</small></label>
+        <label class="field"><span>Heating mode</span><select name="mode" id="heatingMode"><option value="0">Off</option><option value="1">On · force demand</option><option value="2">Auto · thermostat</option></select><small>On requests heat continuously when safety conditions allow.</small></label>
+        <label class="field"><span>Start differential (°C)</span><input type="number" name="startDiff" id="startDiff" min="0.5" max="5" step="0.1" required></label>
+        <label class="field"><span>Stop differential (°C)</span><input type="number" name="stopDiff" id="stopDiff" min="0.5" max="5" step="0.1" required></label>
+      </div>
+      <label class="check-row"><input type="checkbox" id="openWindow"><span><strong>Open-window detection</strong><small>Allow CentralUnit to pause demand on a rapid temperature drop.</small></span></label>
+      <div class="warning-panel hidden" id="forceOnWarning">On forces continuous heat demand when safety conditions allow. It is not normal automatic temperature control.</div>
+      <div class="form-actions"><button class="button button-primary" type="submit">Save heating settings</button><span class="result" id="heatingResult" role="status"></span></div>
+    </form></div>
+  </dialog>
+
+  <dialog id="infoDialog" aria-labelledby="infoDialogTitle">
+    <div class="dialog-header"><div><p class="eyebrow">DEVICE DIAGNOSTICS</p><h2 id="infoDialogTitle">ESP32 System Info</h2><p class="subtitle" id="infoDialogSubtitle"></p></div><button class="button button-quiet icon-button" type="button" data-close="infoDialog" aria-label="Close system information"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-body"><dl class="diagnostic-grid" id="deviceInfo"></dl><div id="partitionDiagnostics" class="partition-diagnostics"></div><p class="hint">Only information reported by the device or CentralUnit is shown. Relay state is the controller output, not measured boiler operation.</p></div>
+  </dialog>
+
+  <dialog id="networkDialog" aria-labelledby="networkDialogTitle">
+    <div class="dialog-header"><div><p class="eyebrow">ROOMUNIT SERVER</p><h2 id="networkDialogTitle">Network &amp; maintenance</h2><p class="subtitle">Gateway configuration and diagnostics.</p></div><button class="button button-quiet icon-button" type="button" data-close="networkDialog" aria-label="Close network settings"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-body">
+      <div class="dialog-section"><h3>Diagnostics</h3><dl class="diagnostic-grid" id="diagnostics"><div><dt>Status</dt><dd>Waiting for gateway</dd></div></dl><p class="hint" id="gatewayMessage"></p><div class="inline-actions"><button class="button button-secondary button-small" id="requestStateButton" type="button"><svg class="icon"><use href="#i-refresh"/></svg> Request CentralUnit state</button><span class="result" id="refreshResult" role="status"></span></div></div>
+      <div class="divider"></div>
+      <form id="networkForm">
+        <h3>Wi-Fi configuration</h3><p class="hint">Passwords are write-only. Leave blank to keep the current password. Saving restarts the gateway.</p>
+        <div class="form-grid">
+          <label class="field"><span>Router SSID</span><input name="ssid" id="staSsid" maxlength="32" autocomplete="off"><small>Empty for AP-only operation.</small></label>
+          <label class="field"><span>Router password</span><input name="password" id="staPassword" type="password" maxlength="64" placeholder="Keep current" autocomplete="new-password"></label>
+          <label class="field"><span>Fallback AP name</span><input name="apSsid" id="apSsid" maxlength="32" required></label>
+          <label class="field"><span>Fallback AP password</span><input name="apPassword" id="apPassword" type="password" minlength="8" maxlength="63" placeholder="Keep current" autocomplete="new-password"></label>
+          <label class="field"><span>Minimum router security</span><select name="minSecurity" id="minSecurity"><option value="0">Open</option><option value="1">WEP (obsolete)</option><option value="2">WPA-PSK (legacy)</option><option value="3">WPA2-PSK</option><option value="4">WPA/WPA2 mixed</option><option value="6">WPA3-PSK</option><option value="7">WPA2/WPA3 mixed</option></select></label>
+          <label class="field"><span>Direct Internet services</span><select name="internetAccessEnabled" id="internetAccessEnabled"><option value="1">Enabled</option><option value="0">Disabled</option></select></label>
+          <label class="field"><span>Update source</span><select name="updateSource" id="updateSource"><option value="github_direct">GitHub direct</option><option value="server_relay">RoomUnitServer relay</option></select></label>
+          <label class="field"><span>GitHub repository/update URL</span><input name="githubUpdateUrl" id="githubUpdateUrl" maxlength="128" placeholder="https://github.com/owner/repo"></label>
+          <div class="preview"><span class="field-caption">ACTUAL WI-FI CHANNEL</span><strong id="networkChannel">--</strong><small>ESP-NOW follows the associated AP; fallback AP is isolated.</small></div>
+        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit">Save network &amp; restart</button><span class="result" id="networkResult" role="status"></span></div>
+      </form>
+      <div class="divider"></div>
+      <form id="updateForm">
+        <h3>Firmware update</h3><p class="hint">Upload a RoomUnitServer application .bin built for an OTA-capable partition scheme. The gateway restarts after accepting it.</p>
+        <div class="warning-panel">HTTP and Basic authentication are unencrypted; firmware is not signed. Use a trusted network and binary. Keep USB recovery available.</div>
+        <label class="field"><span>Firmware binary</span><input type="file" name="firmware" id="firmware" accept=".bin,application/octet-stream" required></label>
+        <div class="form-actions"><button class="button button-secondary" type="submit">Upload firmware &amp; restart</button><span class="result" id="updateResult" role="status"></span></div>
+      </form>
+    </div>
+  </dialog>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>

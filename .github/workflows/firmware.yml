@@ -1,0 +1,116 @@
+name: Firmware build and release
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.compute.outputs.version }}
+      tag: ${{ steps.compute.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: compute
+        shell: bash
+        run: |
+          N=$(git rev-list --count HEAD)
+          OFFSET=$((N > 0 ? N - 1 : 0))
+          PATCH=$((OFFSET % 100))
+          MINOR=$(((OFFSET / 100) % 100))
+          MAJOR=$((1 + ((OFFSET / 10000) % 1000)))
+          VERSION=$(printf "%d.%d.%02d" "$MAJOR" "$MINOR" "$PATCH")
+          if [ "${GITHUB_REF_NAME}" = "dev" ]; then
+            TAG="dev-v${VERSION}"
+          else
+            TAG="v${VERSION}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Firmware $VERSION / $TAG"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [Central, Room, Server, CentralServer]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+      - name: Install libraries
+        run: |
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit ST7735 and ST7789 Library" "Adafruit AHTX0" "RTClib" "DHT sensor library" "Adafruit Unified Sensor"
+      - name: Generate public secrets header
+        run: |
+          cp libraries/HeatingSecrets/src/HeatingSecrets.example.h libraries/HeatingSecrets/src/HeatingSecrets.h
+      - name: Register custom partition
+        run: |
+          mkdir -p "$HOME/.arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions"
+          cp firmware/HeatingControl/partitions.csv "$HOME/.arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions/heater_control.csv"
+      - name: Compile profile
+        run: |
+          case "${{ matrix.profile }}" in
+            CentralServer) PROFILE_DEFINE="HC_PROFILE_CENTRAL_SERVER" ;;
+            *) PROFILE_DEFINE="HC_PROFILE_${{ matrix.profile }}" ;;
+          esac
+          mkdir -p "build/${{ matrix.profile }}"
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32doit-devkit-v1 \
+            --libraries libraries \
+            --build-property "build.extra_flags=-DESP32 -D${PROFILE_DEFINE} -DHC_FIRMWARE_VERSION=\\\"${{ needs.version.outputs.version }}\\\"" \
+            --build-property build.partitions=heater_control \
+            --build-property upload.maximum_size=1572864 \
+            --build-path "build/${{ matrix.profile }}" \
+            firmware/HeatingControl
+          test -f "build/${{ matrix.profile }}/HeatingControl.ino.bin"
+      - name: Package profile
+        run: |
+          cd build/${{ matrix.profile }}
+          sha256sum HeatingControl.ino.bin | awk '{print $1}' > SHA256
+          mv HeatingControl.ino.bin "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.profile }}-${{ needs.version.outputs.version }}
+          path: |
+            build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin
+            build/${{ matrix.profile }}/HeatingControl.ino.bootloader.bin
+            build/${{ matrix.profile }}/HeatingControl.ino.partitions.bin
+            build/${{ matrix.profile }}/SHA256
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          find release -type f -name '*.bin' -exec cp {} release-assets/ \;
+          find release-assets -type f -name '*.bin' -printf '%f\n'
+          PRERELEASE=""
+          if [ "${GITHUB_REF_NAME}" = "dev" ]; then PRERELEASE="--prerelease"; fi
+          gh release delete "${{ needs.version.outputs.tag }}" --yes 2>/dev/null || true
+          gh release create "${{ needs.version.outputs.tag }}" \
+            $PRERELEASE \
+            --title "HeaterControl ${{ needs.version.outputs.version }}" \
+            --notes "Automated ${{ github.ref_name }} firmware release ${{ needs.version.outputs.version }}" \
+            release-assets/*

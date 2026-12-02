@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "board_id": "doit_esp32_devkit_v1",
+  "hardware_revision": "rev1",
+  "pins": {
+    "central_tft_sck": 18,
+    "central_tft_mosi": 23,
+    "central_tft_cs": 33,
+    "central_tft_dc": 27,
+    "central_tft_rst": 26,
+    "i2c_sda": 21,
+    "i2c_scl": 22,
+    "relay": 25,
+    "button_up": 32,
+    "button_down": 19,
+    "button_left": 16,
+    "button_right": 17,
+    "button_ok": 13,
+    "button_back": 14,
+    "room_dht": 4,
+    "room_tft_sck": 18,
+    "room_tft_mosi": 23,
+    "room_tft_rst": 22,
+    "room_tft_dc": 21,
+    "room_tft_cs": 5
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sign in - HeaterControl</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="card login-card">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">&#x2668;</span><span><strong>Heater<span>Control</span></strong><small>LOCAL THERMOSTAT</small></span></div>
+    <h1>Welcome back</h1>
+    <p class="subtitle">Sign in to manage your heating.</p>
+    <form id="loginForm">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required autofocus>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="result error" id="loginResult" role="alert"></p>
+      <button class="button button-primary button-wide" id="loginButton" type="submit">Sign in</button>
+    </form>
+    <p class="hint login-hint">Local access only. Use a trusted network; this connection is not encrypted.</p>
+  </main>
+</body>
+</html>

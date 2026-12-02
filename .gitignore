@@ -1,0 +1,9 @@
+# Never commit installation secrets
+**/secrets.h
+libraries/HeatingSecrets/src/HeatingSecrets.h
+*.elf
+*.bin
+*.map
+.vscode/
+.DS_Store
+build/

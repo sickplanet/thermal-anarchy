@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ESP32 Multi-Zone Thermostat</title>
+  <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- Custom Styles -->
+  <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Top Navigation & Live System Bar -->
+  <nav class="navbar navbar-expand-lg sticky-top glass-nav border-bottom border-secondary-subtle">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="#">
+        <span class="brand-icon d-inline-flex align-items-center justify-content-center rounded-3">
+          <i class="bi bi-thermometer-half"></i>
+        </span>
+        <div>
+          <span class="d-block lh-1">ThermoCore <span class="text-primary">ESP32</span></span>
+          <small class="text-secondary fw-normal" style="font-size: 0.72rem;" id="nav-fw-version">v1.0.0-template</small>
+        </div>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <!-- Boiler / Relay Live Pill -->
+        <span id="nav-boiler-badge" class="badge rounded-pill status-pill-idle px-3 py-2 d-flex align-items-center gap-1">
+          <i class="bi bi-fire" id="nav-boiler-icon"></i>
+          <span id="nav-boiler-text">IDLE</span>
+        </span>
+
+        <!-- Simulation Toggle (for template testing) -->
+        <button class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1" id="btn-toggle-sim" title="Toggle live dummy sensor drift">
+          <i class="bi bi-activity"></i>
+          <span id="sim-status-label">Live Sim: ON</span>
+        </button>
+
+        <!-- CSV Config Manager Button -->
+        <button class="btn btn-sm btn-outline-info d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#csvModal" title="Import / Export CSV Config">
+          <i class="bi bi-filetype-csv"></i>
+          <span class="d-none d-md-inline">CSV Config</span>
+        </button>
+
+        <!-- Central Unit Settings Button -->
+        <button class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" id="btn-open-central-cfg">
+          <i class="bi bi-sliders"></i>
+          <span class="d-none d-sm-inline">Central Setup</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="container-fluid px-3 px-lg-4 py-4">
+    <div class="row g-4">
+
+      <!-- Left Column: Central Unit + System Telemetry -->
+      <div class="col-12 col-xl-4">
+        <div class="d-flex flex-column gap-4">
+
+          <!-- Central Unit Master Card -->
+          <section class="card thermo-card central-card shadow-sm" id="central-unit-card">
+            <div class="card-header bg-transparent border-secondary-subtle d-flex justify-content-between align-items-center py-3">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-cpu-fill text-primary fs-5"></i>
+                <div>
+                  <h2 class="h6 mb-0 fw-semibold" id="central-name">Central Unit</h2>
+                  <small class="text-secondary" id="central-control-mode-label">Mode: Any Room Demand</small>
+                </div>
+              </div>
+              <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle" id="central-online-badge">
+                <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i>ONLINE
+              </span>
+            </div>
+
+            <div class="card-body">
+              <!-- Primary Temperature & Target Readout -->
+              <div class="row align-items-center g-3 mb-3">
+                <div class="col-6">
+                  <div class="temp-block p-3 rounded-3 bg-body-tertiary border border-secondary-subtle">
+                    <span class="text-uppercase text-secondary fw-semibold d-block mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">Calibrated Temp</span>
+                    <div class="d-flex align-items-baseline gap-1">
+                      <span class="display-5 fw-bold tracking-tight" id="central-eff-temp">22.3</span>
+                      <span class="fs-5 text-secondary">°C</span>
+                    </div>
+                    <!-- Small Raw Temp + Offset Indicator -->
+                    <div class="raw-temp-pill mt-2 d-inline-flex align-items-center gap-2 px-2 py-1 rounded-2">
+                      <span><i class="bi bi-thermometer text-info"></i> Raw: <strong id="central-raw-temp">22.8°C</strong></span>
+                      <span class="text-secondary">|</span>
+                      <span>Offset: <strong id="central-offset">-0.5°C</strong></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-6">
+                  <div class="temp-block p-3 rounded-3 bg-body-tertiary border border-secondary-subtle text-center">
+                    <span class="text-uppercase text-secondary fw-semibold d-block mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">Central Target</span>
+                    <div class="d-flex align-items-center justify-content-center gap-2 my-1">
+                      <button class="btn btn-outline-secondary btn-stepper rounded-circle" id="btn-central-down" aria-label="Decrease central target">
+                        <i class="bi bi-dash-lg"></i>
+                      </button>
+                      <div>
+                        <span class="h2 fw-bold mb-0" id="central-target-temp">22.5</span>
+                        <span class="text-secondary small">°C</span>
+                      </div>
+                      <button class="btn btn-outline-secondary btn-stepper rounded-circle" id="btn-central-up" aria-label="Increase central target">
+                        <i class="bi bi-plus-lg"></i>
+                      </button>
+                    </div>
+                    <div class="small text-secondary mt-2">
+                      <i class="bi bi-droplet-half text-primary"></i> <span id="central-humidity">46</span>% RH
+                      &nbsp;•&nbsp;
+                      <i class="bi bi-plus-slash-minus"></i> <span id="central-hyst">0.3</span>°C
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Operating Mode Selector -->
+              <div class="mb-3">
+                <label class="form-label small text-secondary fw-semibold text-uppercase mb-2" style="letter-spacing: 0.05em;">System Operating Mode</label>
+                <div class="btn-group w-100" role="group" aria-label="System Mode" id="central-mode-group">
+                  <input type="radio" class="btn-check" name="sysMode" id="mode-auto" value="AUTO" autocomplete="off" checked>
+                  <label class="btn btn-outline-primary btn-sm py-2" for="mode-auto"><i class="bi bi-magic me-1"></i>Auto</label>
+
+                  <input type="radio" class="btn-check" name="sysMode" id="mode-manual" value="MANUAL" autocomplete="off">
+                  <label class="btn btn-outline-primary btn-sm py-2" for="mode-manual"><i class="bi bi-hand-index me-1"></i>Manual</label>
+
+                  <input type="radio" class="btn-check" name="sysMode" id="mode-eco" value="ECO" autocomplete="off">
+                  <label class="btn btn-outline-primary btn-sm py-2" for="mode-eco"><i class="bi bi-leaf me-1"></i>Eco</label>
+
+                  <input type="radio" class="btn-check" name="sysMode" id="mode-off" value="OFF" autocomplete="off">
+                  <label class="btn btn-outline-danger btn-sm py-2" for="mode-off"><i class="bi bi-power me-1"></i>Off</label>
+                </div>
+              </div>
+
+              <!-- Boiler Relay & Demand Summary -->
+              <div class="p-3 rounded-3 border border-secondary-subtle bg-body-tertiary d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                  <div class="relay-indicator rounded-circle d-flex align-items-center justify-content-center" id="central-relay-circle">
+                    <i class="bi bi-fire fs-5" id="central-relay-icon"></i>
+                  </div>
+                  <div>
+                    <div class="fw-semibold small" id="central-relay-title">Boiler Relay: STANDBY</div>
+                    <div class="text-secondary" style="font-size: 0.78rem;" id="central-demand-reason">All active zones satisfied</div>
+                  </div>
+                </div>
+                <span class="badge text-bg-secondary font-monospace" id="central-gpio-badge">GPIO 26</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- System Info & Telemetry Card -->
+          <section class="card thermo-card shadow-sm">
+            <div class="card-header bg-transparent border-secondary-subtle d-flex justify-content-between align-items-center py-3">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-motherboard text-info fs-5"></i>
+                <h2 class="h6 mb-0 fw-semibold">ESP32 System Info</h2>
+              </div>
+              <button class="btn btn-sm btn-link text-secondary p-0 text-decoration-none" id="btn-refresh-sys" title="Refresh Telemetry">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+              </button>
+            </div>
+            <div class="card-body p-0">
+              <ul class="list-group list-group-flush sys-info-list">
+                <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                  <span class="text-secondary small"><i class="bi bi-wifi me-2"></i>Wi-Fi Network / RSSI</span>
+                  <span class="small fw-medium font-monospace" id="sys-wifi">HomeNet_IoT (-58 dBm)</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                  <span class="text-secondary small"><i class="bi bi-hdd-network me-2"></i>IP / MAC Address</span>
+                  <span class="small fw-medium font-monospace" id="sys-ip">192.168.1.140</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                  <span class="text-secondary small"><i class="bi bi-clock-history me-2"></i>System Uptime</span>
+                  <span class="small fw-medium font-monospace" id="sys-uptime">14d 06h 32m</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                  <span class="text-secondary small"><i class="bi bi-memory me-2"></i>Free Heap / PSRAM</span>
+                  <span class="small fw-medium font-monospace" id="sys-heap">184.2 KB / N/A</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                  <span class="text-secondary small"><i class="bi bi-thermometer-sun me-2"></i>MCU Internal Temp</span>
+                  <span class="small fw-medium font-monospace" id="sys-mcu-temp">41.5 °C</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                  <span class="text-secondary small"><i class="bi bi-diagram-3 me-2"></i>Connected Nodes</span>
+                  <span class="small fw-medium font-monospace" id="sys-nodes-count">4 / 4 Online</span>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- Right Column: Connected Rooms Grid -->
+      <div class="col-12 col-xl-8">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 mb-0 fw-semibold">Connected Room Sensors</h2>
+            <small class="text-secondary">Individual room offsets, setpoints & heating demand</small>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-secondary d-sm-none" id="btn-toggle-sim-mobile">
+              <i class="bi bi-activity"></i> Sim
+            </button>
+            <button class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" id="btn-add-room">
+              <i class="bi bi-plus-circle"></i> Add Room Node
+            </button>
+          </div>
+        </div>
+
+        <!-- Rooms Container (Populated by JS) -->
+        <div class="row g-3" id="rooms-grid"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       MODAL 1: ROOM CONFIGURATION MODAL (Shared identical options for rooms)
+       ===================================================================== -->
+  <div class="modal fade" id="roomConfigModal" tabindex="-1" aria-labelledby="roomConfigModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-secondary-subtle">
+        <div class="modal-header border-secondary-subtle">
+          <div>
+            <h5 class="modal-title fw-semibold" id="roomConfigModalLabel">Configure Room</h5>
+            <small class="text-secondary font-monospace" id="room-modal-node-subtitle">Node ID: ROOM_01</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="room-config-form">
+          <div class="modal-body">
+            <input type="hidden" id="cfg-room-id">
+
+            <!-- Room Name & Node ID -->
+            <div class="row g-3 mb-3">
+              <div class="col-7">
+                <label for="cfg-room-name" class="form-label small text-secondary">Room Display Name</label>
+                <input type="text" class="form-control" id="cfg-room-name" required maxlength="24">
+              </div>
+              <div class="col-5">
+                <label for="cfg-room-node" class="form-label small text-secondary">Node / MAC Tag</label>
+                <input type="text" class="form-control font-monospace" id="cfg-room-node" required maxlength="17">
+              </div>
+            </div>
+
+            <!-- Active Demand Toggle -->
+            <div class="p-3 rounded-3 bg-body-tertiary border border-secondary-subtle mb-3 d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-medium small">Include in Boiler Heating Demand</div>
+                <div class="text-secondary" style="font-size: 0.75rem;">When off, room acts as temperature monitor only</div>
+              </div>
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input fs-5" type="checkbox" role="switch" id="cfg-room-enabled">
+              </div>
+            </div>
+
+            <!-- Target & Eco Setpoints -->
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="cfg-room-target" class="form-label small text-secondary">Comfort Target (°C)</label>
+                <div class="input-group">
+                  <input type="number" step="0.5" min="5" max="35" class="form-control" id="cfg-room-target" required>
+                  <span class="input-group-text">°C</span>
+                </div>
+              </div>
+              <div class="col-6">
+                <label for="cfg-room-eco" class="form-label small text-secondary">Eco Setpoint (°C)</label>
+                <div class="input-group">
+                  <input type="number" step="0.5" min="5" max="30" class="form-control" id="cfg-room-eco" required>
+                  <span class="input-group-text">°C</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hysteresis & Zone Valve -->
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="cfg-room-hyst" class="form-label small text-secondary">Hysteresis (±°C)</label>
+                <div class="input-group">
+                  <input type="number" step="0.1" min="0.1" max="3.0" class="form-control" id="cfg-room-hyst" required>
+                  <span class="input-group-text">°C</span>
+                </div>
+              </div>
+              <div class="col-6">
+                <label for="cfg-room-valve" class="form-label small text-secondary">Local Valve / Relay</label>
+                <select class="form-select" id="cfg-room-valve">
+                  <option value="none">None (Shared Boiler)</option>
+                  <option value="trv">Smart TRV Actuator</option>
+                  <option value="zone_relay">Zone Manifold Relay</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Sensor Temperature Offset Calibration with Live Preview -->
+            <div class="p-3 rounded-3 bg-body-tertiary border border-secondary-subtle mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="cfg-room-offset" class="form-label small fw-semibold mb-0">
+                  <i class="bi bi-sliders2 text-info me-1"></i>Temperature Sensor Offset
+                </label>
+                <span class="badge text-bg-info font-monospace" id="cfg-room-offset-badge">0.0 °C</span>
+              </div>
+              <input type="range" class="form-range" min="-5.0" max="5.0" step="0.1" id="cfg-room-offset">
+              <div class="d-flex justify-content-between align-items-center small mt-1">
+                <span class="text-secondary">Raw: <strong class="text-body" id="cfg-room-raw-preview">21.5°C</strong></span>
+                <span class="text-secondary"><i class="bi bi-arrow-right"></i></span>
+                <span class="text-secondary">Calibrated: <strong class="text-primary" id="cfg-room-cal-preview">21.5°C</strong></span>
+              </div>
+            </div>
+
+            <!-- Humidity Offset -->
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="cfg-room-hum-offset" class="form-label small text-secondary">Humidity Sensor Offset (% RH)</label>
+                <div class="input-group input-group-sm">
+                  <input type="number" step="1" min="-20" max="20" class="form-control" id="cfg-room-hum-offset" required>
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+          <div class="modal-footer border-secondary-subtle justify-content-between">
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btn-delete-room">
+              <i class="bi bi-trash"></i> Remove Room
+            </button>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm px-3">
+                <i class="bi bi-check2-circle me-1"></i>Save Room Config
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: CENTRAL UNIT CONFIGURATION MODAL (Unique Master Options)
+       ===================================================================== -->
+  <div class="modal fade" id="centralConfigModal" tabindex="-1" aria-labelledby="centralConfigModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-secondary-subtle">
+        <div class="modal-header border-secondary-subtle">
+          <div>
+            <h5 class="modal-title fw-semibold" id="centralConfigModalLabel">
+              <i class="bi bi-cpu text-primary me-2"></i>Central Unit Master Configuration
+            </h5>
+            <small class="text-secondary">Hardware relay protection, multi-zone demand logic & central sensor offset</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="central-config-form">
+          <div class="modal-body">
+            <div class="row g-3">
+              <!-- Central Unit Name -->
+              <div class="col-md-6">
+                <label for="cfg-central-name" class="form-label small text-secondary">Central Unit Location Name</label>
+                <input type="text" class="form-control" id="cfg-central-name" required>
+              </div>
+
+              <!-- Demand Aggregation Strategy (Unique to Central Unit) -->
+              <div class="col-md-6">
+                <label for="cfg-central-strategy" class="form-label small text-secondary">Multi-Zone Heating Strategy</label>
+                <select class="form-select" id="cfg-central-strategy">
+                  <option value="ANY_ROOM">Any Enabled Room Calls Heat (OR Logic)</option>
+                  <option value="CENTRAL_ONLY">Central Unit Sensor Only</option>
+                  <option value="WEIGHTED_AVG">Average of All Enabled Rooms</option>
+                </select>
+              </div>
+
+              <!-- Boiler Relay GPIO & Polarity -->
+              <div class="col-md-4">
+                <label for="cfg-central-gpio" class="form-label small text-secondary">Boiler Relay GPIO Pin</label>
+                <input type="number" min="0" max="39" class="form-control font-monospace" id="cfg-central-gpio" required>
+              </div>
+              <div class="col-md-4">
+                <label for="cfg-central-polarity" class="form-label small text-secondary">Relay Trigger Logic</label>
+                <select class="form-select" id="cfg-central-polarity">
+                  <option value="ACTIVE_HIGH">Active HIGH (3.3V = ON)</option>
+                  <option value="ACTIVE_LOW">Active LOW (GND = ON)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="cfg-central-hyst" class="form-label small text-secondary">Central Hysteresis (±°C)</label>
+                <input type="number" step="0.1" min="0.1" max="3.0" class="form-control" id="cfg-central-hyst" required>
+              </div>
+
+              <!-- Short-Cycle Protection Timers -->
+              <div class="col-md-4">
+                <label for="cfg-central-min-on" class="form-label small text-secondary">Min Boiler ON Time (sec)</label>
+                <input type="number" min="0" max="1800" step="10" class="form-control" id="cfg-central-min-on" required>
+              </div>
+              <div class="col-md-4">
+                <label for="cfg-central-min-off" class="form-label small text-secondary">Min Boiler OFF Time (sec)</label>
+                <input type="number" min="0" max="1800" step="10" class="form-control" id="cfg-central-min-off" required>
+              </div>
+              <div class="col-md-4">
+                <label for="cfg-central-failsafe" class="form-label small text-secondary">Sensor Timeout Failsafe (°C)</label>
+                <input type="number" min="5" max="22" step="0.5" class="form-control" id="cfg-central-failsafe" required>
+              </div>
+
+              <!-- Central Sensor Offset Calibration -->
+              <div class="col-12">
+                <div class="p-3 rounded-3 bg-body-tertiary border border-secondary-subtle">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="cfg-central-offset" class="form-label small fw-semibold mb-0">
+                      <i class="bi bi-sliders2 text-primary me-1"></i>Central Unit Sensor Offset
+                    </label>
+                    <span class="badge text-bg-primary font-monospace" id="cfg-central-offset-badge">-0.5 °C</span>
+                  </div>
+                  <input type="range" class="form-range" min="-5.0" max="5.0" step="0.1" id="cfg-central-offset">
+                  <div class="d-flex justify-content-between align-items-center small mt-1">
+                    <span class="text-secondary">Raw: <strong class="text-body" id="cfg-central-raw-preview">22.8°C</strong></span>
+                    <span class="text-secondary"><i class="bi bi-arrow-right"></i></span>
+                    <span class="text-secondary">Calibrated: <strong class="text-primary" id="cfg-central-cal-preview">22.3°C</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-secondary-subtle justify-content-between">
+            <button type="button" class="btn btn-outline-warning btn-sm" id="btn-reboot-esp">
+              <i class="bi bi-arrow-repeat me-1"></i>Reboot ESP32
+            </button>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm px-3">
+                <i class="bi bi-save me-1"></i>Apply Central Config
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: CSV IMPORT / EXPORT MANAGER (For LittleFS / Backup)
+       ===================================================================== -->
+  <div class="modal fade" id="csvModal" tabindex="-1" aria-labelledby="csvModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-secondary-subtle">
+        <div class="modal-header border-secondary-subtle">
+          <h5 class="modal-title fw-semibold" id="csvModalLabel">
+            <i class="bi bi-filetype-csv text-info me-2"></i>Rooms Configuration CSV (LittleFS / Backup)
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-secondary mb-2">
+            Direct CSV representation of all connected rooms and sensor offsets. You can edit values directly, import a <code>.csv</code> file, or download the updated config for your ESP32 filesystem.
+          </p>
+          <textarea class="form-control font-monospace small bg-body-tertiary mb-3" id="csv-editor-textarea" rows="8" spellcheck="false"></textarea>
+          <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+            <div>
+              <label for="csv-file-input" class="btn btn-sm btn-outline-secondary mb-0">
+                <i class="bi bi-upload me-1"></i>Load .CSV File
+              </label>
+              <input type="file" id="csv-file-input" accept=".csv,text/csv" class="d-none">
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-info" id="btn-download-csv">
+                <i class="bi bi-download me-1"></i>Download rooms_config.csv
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-apply-csv">
+                <i class="bi bi-check-lg me-1"></i>Apply CSV to UI
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: CONFIRMATION MODAL (Replaces native window.confirm())
+       ===================================================================== -->
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-secondary-subtle">
+        <div class="modal-header border-secondary-subtle py-2">
+          <h6 class="modal-title fw-semibold" id="confirm-modal-title">Confirm Action</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small text-secondary" id="confirm-modal-body">
+          Are you sure you want to proceed?
+        </div>
+        <div class="modal-footer border-secondary-subtle py-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-danger" id="confirm-modal-ok">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack (Replaces native alert()) -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
+
+  <!-- Bootstrap 5.3 Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Application Logic -->
+  <script src="js/app.js"></script>
+</body>
+</html>

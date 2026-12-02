@@ -1,0 +1,28 @@
+{
+  "central": {
+    "name": "Central Unit (Hallway)",
+    "rawTemp": 22.8,
+    "offset": -0.5,
+    "humidity": 46,
+    "targetTemp": 22.5,
+    "hysteresis": 0.3,
+    "mode": "AUTO",
+    "strategy": "ANY_ROOM",
+    "relayGpio": 26,
+    "relayPolarity": "ACTIVE_HIGH",
+    "minOnSec": 180,
+    "minOffSec": 180,
+    "failsafeTemp": 16.0,
+    "boilerActive": false
+  },
+  "system": {
+    "fwVersion": "v1.0.4-esp32",
+    "wifiSsid": "HomeNet_IoT",
+    "rssi": -58,
+    "ip": "192.168.1.140",
+    "mac": "24:6F:28:A1:9C:04",
+    "uptimeSec": 1233120,
+    "freeHeapKb": 184.2,
+    "mcuTemp": 41.5
+  }
+}
