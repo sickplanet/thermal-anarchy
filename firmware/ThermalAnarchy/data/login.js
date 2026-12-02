@@ -21,7 +21,7 @@ form.addEventListener('submit', async event => {
     const authorization = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
     const response = await fetch('/api/login', {
       method: 'POST',
-      headers: {'Authorization': 'Basic ' + authorization, 'X-HeaterControl-Request': '1'},
+      headers: {'Authorization': 'Basic ' + authorization, 'X-ThermalAnarchy-Request': '1'},
       cache: 'no-store',
       signal: controller.signal
     });

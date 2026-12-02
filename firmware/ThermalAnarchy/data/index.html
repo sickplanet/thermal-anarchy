@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>HeaterControl</title>
+  <title>ThermalAnarchy</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -25,9 +25,9 @@
 
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#dashboard" aria-label="HeaterControl dashboard">
+      <a class="brand" href="#dashboard" aria-label="ThermalAnarchy dashboard">
         <span class="brand-icon"><svg class="icon"><use href="#i-heat"/></svg></span>
-        <span><strong>Heater<span>Control</span></strong><small>LOCAL THERMOSTAT</small></span>
+        <span><strong>Thermal<span>Anarchy</span></strong><small>LOCAL THERMOSTAT</small></span>
       </a>
       <div class="top-actions">
         <span class="connection-badge" id="relayBadge" role="status"><svg class="icon"><use href="#i-fire"/></svg><span id="relayBadgeText">Relay unknown</span></span>
@@ -111,7 +111,7 @@
         </section>
       </div>
     </div>
-    <footer>HeaterControl · Local operation · CentralUnit controls heating<br>Use a trusted network. Do not expose this service directly to the Internet.</footer>
+    <footer>ThermalAnarchy · Local operation · CentralUnit controls heating<br>Use a trusted network. Do not expose this service directly to the Internet.</footer>
   </main>
 
   <dialog id="roomDialog" aria-labelledby="roomDialogTitle">
@@ -188,6 +188,8 @@
       <form id="updateForm">
         <h3>Firmware update</h3><p class="hint">Upload a RoomUnitServer application .bin built for an OTA-capable partition scheme. The gateway restarts after accepting it.</p>
         <div class="warning-panel">HTTP and Basic authentication are unencrypted; firmware is not signed. Use a trusted network and binary. Keep USB recovery available.</div>
+        <div class="inline-actions"><button class="button button-secondary button-small" id="checkGithubUpdate" type="button">Check GitHub now</button><button class="button button-primary button-small" id="githubUpdateButton" type="button" disabled>Update from GitHub</button></div>
+        <p class="hint" id="githubUpdateStatus">No update check performed.</p>
         <label class="field"><span>Firmware binary</span><input type="file" name="firmware" id="firmware" accept=".bin,application/octet-stream" required></label>
         <div class="form-actions"><button class="button button-secondary" type="submit">Upload firmware &amp; restart</button><span class="result" id="updateResult" role="status"></span></div>
       </form>

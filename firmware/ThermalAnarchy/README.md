@@ -1,4 +1,4 @@
-# Unified HeaterControl firmware
+# Unified ThermalAnarchy firmware
 
 Build and upload `ThermalAnarchy.ino` as the single application entry point.
 

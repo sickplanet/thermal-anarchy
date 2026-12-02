@@ -24,7 +24,7 @@ async function api(path, options = {}, timeoutMs = 8000) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers = {...options.headers};
-    if ((options.method || 'GET').toUpperCase() !== 'GET') headers['X-HeaterControl-Request'] = '1';
+    if ((options.method || 'GET').toUpperCase() !== 'GET') headers['X-ThermalAnarchy-Request'] = '1';
     const response = await fetch(path, {cache: 'no-store', ...options, headers, signal: controller.signal});
     if (response.status === 401) {
       window.location.replace('/login');
@@ -57,7 +57,7 @@ function toast(message, error = false) {
 function notify(message) {
   toast(message);
   if (!state.notificationsEnabled) return;
-  try { new Notification('HeaterControl', {body: message}); }
+  try { new Notification('ThermalAnarchy', {body: message}); }
   catch (error) { state.notificationsEnabled = false; toast('Browser notifications are unavailable: ' + error.message, true); }
 }
 function setBadge(element, text, kind) {
@@ -552,6 +552,36 @@ $('networkForm').addEventListener('submit', async event => {
   } catch (error) { showResult('networkResult', error.message + ' Check the connection before retrying.', 'error'); toast(error.message, true); }
   finally { button.disabled = false; }
 });
+$('checkGithubUpdate').addEventListener('click', async () => {
+  const button=$('checkGithubUpdate');
+  button.disabled=true;
+  $('githubUpdateStatus').textContent='Checking GitHub releases…';
+  try {
+    const result=await api('/api/update/check');
+    $('githubUpdateStatus').textContent=result.available ? `Update available: ${result.tag}` : (result.status||'No compatible release found.');
+    $('githubUpdateButton').disabled=!result.available;
+  } catch(error) {
+    $('githubUpdateStatus').textContent=error.message;
+  } finally {
+    button.disabled=false;
+  }
+});
+$('githubUpdateButton').addEventListener('click', async () => {
+  if(state.updating || state.commandBusy) return;
+  state.updating=true;
+  $('githubUpdateButton').disabled=true;
+  $('githubUpdateStatus').textContent='Downloading and verifying OTA image. Do not disconnect power…';
+  try {
+    await api('/api/update/github',{method:'POST'},180000);
+    $('githubUpdateStatus').textContent='Firmware accepted. The gateway is restarting.';
+    toast('GitHub OTA firmware accepted. Restarting.');
+  } catch(error) {
+    $('githubUpdateStatus').textContent=error.message;
+    toast(error.message,true);
+  } finally {
+    state.updating=false;
+  }
+});
 $('updateForm').addEventListener('submit', async event => {
   event.preventDefault();
   if (state.updating || state.commandBusy) { showResult('updateResult', 'Wait for the current operation to finish.', 'error'); return; }
@@ -561,7 +591,7 @@ $('updateForm').addEventListener('submit', async event => {
   renderStatus(); renderRooms();
   try {
     showResult('updateResult', 'Uploading. Do not disconnect power…');
-    await api('/api/update', {method:'POST', headers:{'X-HeaterControl-Upload':'1'}, body:new FormData(event.currentTarget)}, 180000);
+    await api('/api/update', {method:'POST', headers:{'X-ThermalAnarchy-Upload':'1'}, body:new FormData(event.currentTarget)}, 180000);
     showResult('updateResult', 'Firmware accepted. The gateway is restarting.', 'ok');
     toast('Firmware accepted. The gateway is restarting.');
   } catch (error) { showResult('updateResult', error.message + ' Check the gateway before retrying.', 'error'); toast(error.message, true); }

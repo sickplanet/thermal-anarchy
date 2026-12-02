@@ -11,11 +11,11 @@ inline constexpr char WEB_USER[] = "admin";
 inline constexpr char WEB_PASSWORD[] = "REPLACE_WITH_A_UNIQUE_WEB_PASSWORD";
 inline constexpr char CENTRAL_MAC[] = "REPLACE_WITH_CENTRAL_STA_MAC";
 inline constexpr char INSTALLATION_PSK[] = "REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_CHARS";
-inline constexpr uint8_t WIFI_CHANNEL = 0;
-inline constexpr char GITHUB_OWNER[] = "";
-inline constexpr char GITHUB_REPOSITORY[] = "";
-inline constexpr char GITHUB_UPDATE_URL[] = "";
-inline constexpr char RELEASE_CHANNEL[] = "stable";
+inline constexpr uint8_t WIFI_CHANNEL = 6;
+inline constexpr char GITHUB_OWNER[] = "sickplanet";
+inline constexpr char GITHUB_REPOSITORY[] = "thermal-anarchy";
+inline constexpr char GITHUB_UPDATE_URL[] = "https://github.com/sickplanet/thermal-anarchy";
+inline constexpr char RELEASE_CHANNEL[] = "dev";
 inline constexpr char OTA_PUBLIC_KEY[] = "";
 }
 

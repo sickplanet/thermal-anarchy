@@ -101,6 +101,7 @@ jobs:
           arduino-cli compile \
             --fqbn esp32:esp32:esp32doit-devkit-v1 \
             --libraries libraries \
+            --jobs 32 \
             --build-property "build.extra_flags=-DESP32 -D${PROFILE_DEFINE}" \
             --build-property build.partitions=heater_control \
             --build-property upload.maximum_size=1572864 \
@@ -153,6 +154,6 @@ jobs:
           gh release delete "${{ needs.version.outputs.tag }}" --yes 2>/dev/null || true
           gh release create "${{ needs.version.outputs.tag }}" \
             $PRERELEASE \
-            --title "HeaterControl ${{ needs.version.outputs.version }}" \
+            --title "ThermalAnarchy ${{ needs.version.outputs.version }}" \
             --notes "Automated ${{ github.ref_name }} firmware release ${{ needs.version.outputs.version }}" \
             release-assets/*

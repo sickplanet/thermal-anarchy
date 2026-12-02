@@ -5,5 +5,6 @@
   "psram": false,
   "default_partition": "partitions.csv",
   "pin_layout_default": "board_pins.default.json",
-  "github_update_url": ""
+  "github_update_url": "https://github.com/sickplanet/thermal-anarchy",
+  "release_channel": "dev"
 }

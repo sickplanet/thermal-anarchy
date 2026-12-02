@@ -2,7 +2,7 @@
 
 ![Thermal Anarchy logo](./thermal_anarchy_readme_logo.jpg)
 
-HeaterControl is one Arduino ESP32 firmware platform with four build profiles:
+ThermalAnarchy is one Arduino ESP32 firmware platform with four build profiles:
 
 - `Central`: boiler relay, local sensors, display and buttons
 - `Room`: DHT room sensor and optional display
@@ -30,11 +30,11 @@ Never commit `HeatingSecrets.h`. Public GitHub release builds must leave private
 
 Open **Run and Debug** and select one of:
 
-- `HeaterControl: Wizard`
-- `HeaterControl: Central`
-- `HeaterControl: Server`
-- `HeaterControl: Room`
-- `HeaterControl: CentralServer`
+- `ThermalAnarchy: Wizard`
+- `ThermalAnarchy: Central`
+- `ThermalAnarchy: Server`
+- `ThermalAnarchy: Room`
+- `ThermalAnarchy: CentralServer`
 
 The launch configurations call [tools/build.ps1](/d:/repos/HeaterControl/tools/build.ps1). They compile first and ask whether to flash after a successful build. The Wizard also asks for profile, COM port, custom pin layout and optional LittleFS upload.
 
@@ -48,7 +48,7 @@ powershell.exe -ExecutionPolicy Bypass -File .\tools\build.ps1 -Profile Server -
 
 ## Wiring
 
-The default board layout is in [board_pins.default.json](/d:/repos/HeaterControl/firmware/ThermalAnarchy/boards/doit_esp32_devkit_v1/board_pins.default.json). Custom layouts belong in [pin-layouts/](/d:/repos/HeaterControl/firmware/ThermalAnarchy/pin-layouts/).
+The default board layout is in [board_pins.default.json](/d:/repos/HeaterControl/firmware/ThermalAnarchy/boards/doit_esp32_devkit_v1/board_pins.default.json). Custom layouts belong in [pin-layouts/](/d:/repos/ThermalAnarchy/firmware/ThermalAnarchy/pin-layouts/).
 
 - Central ST7789: SCLK GPIO18, MOSI GPIO23, CS GPIO33, DC GPIO27, RST GPIO26
 - Central I2C: SDA GPIO21, SCL GPIO22

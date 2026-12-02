@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if($Wizard -or [string]::IsNullOrWhiteSpace($Profile)){
-  Write-Host "HeaterControl firmware wizard" -ForegroundColor Cyan
+  Write-Host "ThermalAnarchy firmware wizard" -ForegroundColor Cyan
   $profileChoice = Read-Host "Profile [Central/Room/Server/CentralServer] (default Central)"
   if([string]::IsNullOrWhiteSpace($profileChoice)){ $profileChoice="Central" }
   if($profileChoice -notin @("Central","Room","Server","CentralServer")){ throw "Invalid profile: $profileChoice" }
@@ -56,7 +56,7 @@ if ($PinConfig) {
 }
 
 $extraFlags = "$profileDefine $pinDefines"
-$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
+$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--jobs", "32", "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
 Write-Host ("arduino-cli " + ($args -join " "))
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 $process = Start-Process -FilePath $arduinoCli.Source -ArgumentList $args -RedirectStandardOutput (Join-Path $buildDir "build.stdout.log") -RedirectStandardError (Join-Path $buildDir "build.stderr.log") -NoNewWindow -PassThru

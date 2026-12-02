@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "HeaterControl active pin layout",
+  "title": "ThermalAnarchy active pin layout",
   "type": "object",
   "required": ["schema", "board_id", "pins"],
   "properties": {

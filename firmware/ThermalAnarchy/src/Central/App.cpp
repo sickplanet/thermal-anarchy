@@ -6,23 +6,53 @@
 #include <math.h>
 #include <time.h>
 #include <esp_system.h>
-#include <esp_task_wdt.h>
 #include <HeatingCore.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <Update.h>
+#include <HeatingSecrets.h>
+#include "../FirmwareVersion.h"
 
 CentralApp::CentralApp():display_(PIN_TFT_CS,PIN_TFT_DC,PIN_TFT_RST){}
+namespace {
+static const char GITHUB_CA[] = R"EOF(
+-----BEGIN CERTIFICATE-----
+MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh
+MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
+d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
+MjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVT
+MRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j
+b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG
+9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI
+2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx
+1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQ
+q2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5Wz
+tCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQ
+vIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAP
+BgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV
+5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY
+1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4
+NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NG
+Fdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ91
+8rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTe
+pLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTfl
+MrY=
+-----END CERTIFICATE-----
+)EOF";
+}
 void CentralApp::log(const char*t){logs_.add(t);Serial.printf("[EVENT] %s\n",t);}
 void CentralApp::begin(){
   Serial.begin(115200);delay(100);
   esp_reset_reason_t resetReason=esp_reset_reason();
   Serial.printf("[RESET] reason=%d\n",(int)resetReason);
-  esp_task_wdt_config_t wdtConfig={.timeout_ms=10000,.idle_core_mask=(1<<0)|(1<<1),.trigger_panic=true};
-  esp_task_wdt_init(&wdtConfig);
-  esp_task_wdt_add(NULL);
   bootSafeUntilMs_=millis()+10000UL;
   setenv("TZ",HC_POSIX_TZ,1);tzset(); // RTC/NTP store UTC; schedules use local civil time
   relay_.begin(); // output is forced inactive before any other application startup
   SPI.begin(PIN_TFT_SCK,-1,PIN_TFT_MOSI);display_.init(240,320);display_.setRotation(HC_TFT_ROTATION);display_.invertDisplay(false);ui_.begin(display_);
-  Wire.begin(PIN_I2C_SDA,PIN_I2C_SCL);sensors_.begin(Wire);clock_.begin();
+  Wire.begin(PIN_I2C_SDA,PIN_I2C_SCL);
+  Wire.setClock(100000);
+  Wire.setTimeOut(100);
+  sensors_.begin(Wire);clock_.begin();
   configStore_.begin();configStore_.load(rooms_,config_);configStore_.loadSchedules(schedules_);devices_.begin();
   configValid_=configStore_.hasConfig();
   if(!configValid_)config_.heatingMode=0;
@@ -31,6 +61,13 @@ void CentralApp::begin(){
   buttons_.begin();menu_.setSelectedDeviceId(0);controlRoomId_=0;
   heatingMode_.setMode((HeatingModeManager::Mode)config_.heatingMode);heatingMode_.setSeasonalHeatingEnabled(config_.seasonalHeatingEnabled);
   radio_.begin();
+  if(HC_WIFI_SSID[0]){
+    WiFi.persistent(false);
+    WiFi.setSleep(false);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(HC_WIFI_SSID,HC_WIFI_PASSWORD);
+  }
+  otaCheckAtMs_=millis()+60000UL;
   Serial.printf("[MAC] CentralUnit STA MAC: %s\n", WiFi.macAddress().c_str());
   if(radio_.ready()){for(uint8_t i=0;i<devices_.count();++i){const RegisteredDevice*d=devices_.byIndex(i);if(d)radio_.addEncryptedPeer(d->mac);}}
   log("CentralUnit booted; relay held inactive");
@@ -41,7 +78,6 @@ void CentralApp::begin(){
   bootReady_=true;draw();
 }
 void CentralApp::loop(){
-  esp_task_wdt_reset();
   handleRx();
   tickGatewayState();
   tickGatewayTelemetry();
@@ -52,6 +88,7 @@ void CentralApp::loop(){
   if(now-lastUiMs_>=HC_UI_REFRESH_MS){lastUiMs_=now;draw();}
   if(pairing_&&(int32_t)(now-pairingUntil_)>=0){pairing_=false;log("Pairing window closed");}
   ButtonManager::Button b=buttons_.poll();if(b!=ButtonManager::NONE)handleButton(b);
+  tickOta();
   delay(2);
 }
 void CentralApp::tickSensors(){
@@ -231,6 +268,91 @@ void CentralApp::handleFrame(const EspNowRxFrame&f){
 void CentralApp::startPairing(){pairing_=true;pairingUntil_=millis()+HC_PAIR_WINDOW_MS;log("Pairing window opened for 60 seconds");}
 void CentralApp::saveRoom(uint8_t id){const HCRoomConfig*r=rooms_.find(id);if(r){configStore_.saveRoom(*r);++config_.revision;saveConfig();}}
 bool CentralApp::saveConfig(){bool ok=configStore_.saveConfig(config_);if(ok)configValid_=true;return ok;}
+bool CentralApp::checkGithubUpdate(){
+  if(WiFi.status()!=WL_CONNECTED)return false;
+  WiFiClientSecure secure;
+  secure.setCACert(GITHUB_CA);
+  HTTPClient http;
+  http.setTimeout(15000);
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  String api="https://api.github.com/repos/sickplanet/thermal-anarchy/releases?per_page=20";
+  if(!http.begin(secure,api))return false;
+  http.addHeader("Accept","application/vnd.github+json");
+  http.addHeader("User-Agent","ThermalAnarchy-Central");
+  int code=http.GET();
+  if(code!=200){http.end();return false;}
+  String body=http.getString();
+  http.end();
+  int pos=0;
+  while(pos<(int)body.length()){
+    int tagPos=body.indexOf("\"tag_name\":\"",pos);
+    if(tagPos<0)break;
+    int tagStart=tagPos+12,tagEnd=body.indexOf('"',tagStart);
+    if(tagEnd<0)break;
+    String tag=body.substring(tagStart,tagEnd);
+    int next=body.indexOf("\"tag_name\":\"",tagEnd);
+    if(next<0)next=body.length();
+    bool devChannel=strncmp(HeatingSecrets::RELEASE_CHANNEL,"dev",3)==0;
+    if((devChannel&&tag.startsWith("dev-v"))||(!devChannel&&tag.startsWith("v")&&!tag.startsWith("dev-v"))){
+      String segment=body.substring(tagEnd,next);
+      int namePos=segment.indexOf("\"name\":\"Central-");
+      if(namePos>=0){
+        int urlPos=segment.indexOf("\"browser_download_url\":\"",namePos);
+        if(urlPos>=0){
+          int urlStart=urlPos+26,urlEnd=segment.indexOf('"',urlStart);
+          otaLatestTag_=tag;
+          otaAssetUrl_=segment.substring(urlStart,urlEnd);
+          otaAvailable_=otaAssetUrl_.length()>0&&tag!=String("dev-v")+HC_FIRMWARE_VERSION&&tag!=String("v")+HC_FIRMWARE_VERSION;
+          return otaAvailable_;
+        }
+      }
+    }
+    pos=next;
+  }
+  return false;
+}
+bool CentralApp::downloadGithubUpdate(){
+  if(!otaAvailable_||otaAssetUrl_.length()==0||relay_.isOn())return false;
+  WiFiClientSecure secure;
+  secure.setCACert(GITHUB_CA);
+  HTTPClient http;
+  http.setTimeout(30000);
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  if(!http.begin(secure,otaAssetUrl_))return false;
+  http.addHeader("Accept","application/octet-stream");
+  http.addHeader("User-Agent","ThermalAnarchy-Central");
+  int code=http.GET();
+  if(code!=200){http.end();return false;}
+  int total=http.getSize();
+  if(total<=0||total>1572864){http.end();return false;}
+  if(!Update.begin(total)){http.end();return false;}
+  WiFiClient*stream=http.getStreamPtr();
+  uint8_t buffer[1024];
+  int remaining=total;
+  otaDownloading_=true;
+  relay_.setDemand(false,true);
+  while(remaining>0){
+    int got=stream->readBytes(buffer,(remaining<1024)?remaining:1024);
+    if(got<=0)break;
+    if(Update.write(buffer,(size_t)got)!=(size_t)got){Update.abort();otaDownloading_=false;http.end();return false;}
+    remaining-=got;
+  }
+  http.end();
+  if(remaining!=0||!Update.end(true)){Update.abort();otaDownloading_=false;return false;}
+  otaDownloading_=false;
+  otaRestartRequested_=true;
+  otaRestartAtMs_=millis()+3000;
+  relay_.setDemand(false,true);
+  log("GitHub OTA image accepted; reboot scheduled");
+  return true;
+}
+void CentralApp::tickOta(){
+  uint32_t now=millis();
+  if(otaRestartRequested_&&(int32_t)(now-otaRestartAtMs_)>=0){relay_.setDemand(false,true);ESP.restart();return;}
+  if((int32_t)(now-otaCheckAtMs_)<0)return;
+  otaCheckAtMs_=now+3600000UL;
+  if(checkGithubUpdate())downloadGithubUpdate();
+}
 void CentralApp::cycleRoom(int direction){
   uint8_t ids[HC_MAX_ROOMS];uint8_t n=0;ids[n++]=0;for(uint8_t i=0;i<devices_.count();++i){const RegisteredDevice*d=devices_.byIndex(i);if(d&&rooms_.find(d->id))ids[n++]=d->id;}
   uint8_t pos=0;for(uint8_t i=0;i<n;++i)if(ids[i]==menu_.selectedDeviceId())pos=i;
