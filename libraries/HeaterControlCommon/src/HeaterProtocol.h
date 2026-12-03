@@ -3,7 +3,7 @@
 #include "HeaterConfig.h"
 
 static constexpr uint32_t HC_PACKET_MAGIC = 0x48454154;
-static constexpr uint8_t HC_PROTOCOL_VERSION = 4;
+static constexpr uint8_t HC_PROTOCOL_VERSION = 7;
 static constexpr uint8_t HC_AUTH_TAG_LEN = 16;
 static constexpr size_t HC_MAX_PACKET_SIZE = 250;
 
@@ -12,7 +12,8 @@ enum HCPacketType : uint8_t {
   HC_ROOM_SETTINGS=5, HC_TIME_SYNC=6, HC_ACK=7, HC_LOG_EVENT=8,
   HC_THERMOSTAT_SETTINGS=9, HC_SCHEDULE_SETTINGS=10,
   HC_STATE_REQUEST=11, HC_CENTRAL_STATE=12, HC_ROOM_STATE=13,
-  HC_PAIR_WINDOW=14, HC_CENTRAL_TELEMETRY=15, HC_ROOM_INFO=16, HC_NODE_INFO=17
+  HC_PAIR_WINDOW=14, HC_CENTRAL_TELEMETRY=15, HC_ROOM_INFO=16, HC_NODE_INFO=17,
+  HC_PARTITION_INFO=18, HC_OTA_REQUEST=19, HC_NETWORK_POLICY=20
 };
 
 struct __attribute__((packed)) HCPacketHeader {
@@ -145,6 +146,22 @@ struct __attribute__((packed)) HCCentralTelemetryPacket {
   uint32_t psramSize;
   uint32_t resetReason;
   char firmwareVersion[16];
+  char chipModel[16];
+  char boardModel[24];
+  char sdkVersion[16];
+  uint32_t flashSize;
+  uint32_t sketchSize;
+  uint32_t freeSketchSpace;
+  uint32_t flashSpeedHz;
+  uint8_t chipRevision;
+  uint8_t cpuFreqMHz;
+  uint8_t cpuCores;
+  uint8_t otaSupported;
+  char wifiSsid[33];
+  char ipAddress[16];
+  int16_t wifiRssi;
+  uint8_t wifiConnected;
+  uint8_t wifiChannel;
   uint8_t authTag[HC_AUTH_TAG_LEN];
 };
 
@@ -160,6 +177,23 @@ struct __attribute__((packed)) HCRoomInfoPacket {
   uint8_t hasMemoryInfo;
   uint32_t freeHeap;
   uint32_t freePsram;
+  uint32_t psramSize;
+  uint32_t flashSize;
+  uint32_t sketchSize;
+  uint32_t resetReason;
+  char firmwareVersion[16];
+  char chipModel[16];
+  char boardModel[24];
+  char sdkVersion[16];
+  uint8_t chipRevision;
+  uint8_t cpuFreqMHz;
+  uint8_t cpuCores;
+  uint8_t otaSupported;
+  char wifiSsid[33];
+  char ipAddress[16];
+  int16_t wifiRssi;
+  uint8_t wifiConnected;
+  uint8_t wifiChannel;
   uint8_t authTag[HC_AUTH_TAG_LEN];
 };
 
@@ -168,6 +202,54 @@ struct __attribute__((packed)) HCNodeInfoPacket {
   uint8_t deviceId;
   uint32_t freeHeap;
   uint32_t freePsram;
+  uint32_t psramSize;
+  uint32_t flashSize;
+  uint32_t sketchSize;
+  uint32_t resetReason;
+  char firmwareVersion[16];
+  char chipModel[16];
+  char boardModel[24];
+  char sdkVersion[16];
+  uint8_t chipRevision;
+  uint8_t cpuFreqMHz;
+  uint8_t cpuCores;
+  uint8_t otaSupported;
+  char wifiSsid[33];
+  char ipAddress[16];
+  int16_t wifiRssi;
+  uint8_t wifiConnected;
+  uint8_t wifiChannel;
+  uint8_t authTag[HC_AUTH_TAG_LEN];
+};
+
+struct __attribute__((packed)) HCPartitionWire {
+  char name[10];
+  uint8_t type;
+  uint8_t subtype;
+  uint32_t offset;
+  uint32_t size;
+};
+
+struct __attribute__((packed)) HCPartitionInfoPacket {
+  HCPacketHeader header;
+  uint8_t deviceId;
+  uint8_t count;
+  HCPartitionWire partitions[6];
+  uint8_t authTag[HC_AUTH_TAG_LEN];
+};
+
+struct __attribute__((packed)) HCOtaRequestPacket {
+  HCPacketHeader header;
+  uint8_t targetDeviceId;
+  char assetUrl[96];
+  char littleFsUrl[96];
+  uint8_t authTag[HC_AUTH_TAG_LEN];
+};
+
+struct __attribute__((packed)) HCNetworkPolicyPacket {
+  HCPacketHeader header;
+  uint8_t targetDeviceId;
+  uint8_t internetAccessEnabled;
   uint8_t authTag[HC_AUTH_TAG_LEN];
 };
 
@@ -176,3 +258,6 @@ static_assert(sizeof(HCRoomStatePacket) <= HC_MAX_PACKET_SIZE, "Room state packe
 static_assert(sizeof(HCCentralTelemetryPacket) <= HC_MAX_PACKET_SIZE, "Central telemetry packet too large");
 static_assert(sizeof(HCRoomInfoPacket) <= HC_MAX_PACKET_SIZE, "Room info packet too large");
 static_assert(sizeof(HCNodeInfoPacket) <= HC_MAX_PACKET_SIZE, "Node info packet too large");
+static_assert(sizeof(HCPartitionInfoPacket) <= HC_MAX_PACKET_SIZE, "Partition info packet too large");
+static_assert(sizeof(HCOtaRequestPacket) <= HC_MAX_PACKET_SIZE, "OTA request packet too large");
+static_assert(sizeof(HCNetworkPolicyPacket) <= HC_MAX_PACKET_SIZE, "Network policy packet too large");

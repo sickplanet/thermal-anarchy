@@ -11,9 +11,13 @@
 class RoomUnitServerApp {
  public:
   void begin();void loop();
-  String statusJson();String configJson();String roomsJson();String networkJson();String commandJson();
+  String statusJson();String configJson();String roomsJson();String networkJson();String commandJson();String devicesJson();
   bool submitRoom(uint8_t,float,float,const String&);bool submitThermostat(uint8_t,uint8_t,float,float,bool,bool);bool submitSchedule(uint8_t,const HCRoomScheduleConfig&);
   bool openPairingWindow();bool refreshCentralState();bool submitNetwork(const HCNetworkConfig&);
+  bool requestDeviceUpdate(uint8_t deviceId,const char*assetUrl,const char*littleFsUrl){return radio_.requestOta(deviceId,assetUrl,littleFsUrl);}
+  HCDeviceUpdateConfig deviceUpdateConfig(uint8_t id){return store_.loadDeviceUpdateConfig(id);}
+  bool saveDeviceUpdateConfig(uint8_t id,const HCDeviceUpdateConfig&c){return store_.saveDeviceUpdateConfig(id,c);}
+  bool pushDeviceNetworkPolicy(uint8_t id,bool enabled){return radio_.updateNetworkPolicy(id,enabled);}
   bool apActive()const{return wifi_.isApMode();}
   bool commandPending()const{return radio_.commandPending();}
   uint32_t commandSequence()const{return radio_.commandSequence();}

@@ -6,6 +6,7 @@ param(
   [switch]$Wizard,
   [switch]$Flash,
   [switch]$UploadLittleFs,
+  [switch]$BuildOnly,
   [int]$TimeoutSeconds = 600
 )
 
@@ -48,6 +49,8 @@ $documents = [Environment]::GetFolderPath("MyDocuments")
 $buildRoot = Join-Path $documents "ThermalAnarchy-build"
 $buildDir = Join-Path $buildRoot $Profile
 $buildCache = Join-Path $buildRoot "cache"
+$stdoutLog = Join-Path $buildRoot "$Profile.build.stdout.log"
+$stderrLog = Join-Path $buildRoot "$Profile.build.stderr.log"
 New-Item -ItemType Directory -Force -Path $buildDir,$buildCache | Out-Null
 $partition = Join-Path $sketch "partitions.csv"
 $libraries = Join-Path $root "libraries"
@@ -60,20 +63,20 @@ if ($PinConfig) {
 }
 
 $extraFlags = "$profileDefine $pinDefines"
-$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--jobs", "32", "--build-cache-path", $buildCache, "--build-property", "build.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
+$args = @("compile", "--fqbn", $fqbn, "--libraries", $libraries, "--jobs", "32", "--build-cache-path", $buildCache, "--build-property", "compiler.cpp.extra_flags=$extraFlags", "--build-property", "build.partitions=heater_control", "--build-property", "upload.maximum_size=1572864", "--build-path", $buildDir, $sketch)
 Write-Host ("arduino-cli " + ($args -join " "))
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
-$process = Start-Process -FilePath $arduinoCli.Source -ArgumentList $args -RedirectStandardOutput (Join-Path $buildDir "build.stdout.log") -RedirectStandardError (Join-Path $buildDir "build.stderr.log") -NoNewWindow -PassThru
+$process = Start-Process -FilePath $arduinoCli.Source -ArgumentList $args -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -NoNewWindow -PassThru
 if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
   $process.Kill()
   throw "arduino-cli timed out after $TimeoutSeconds seconds."
 }
-if (Test-Path (Join-Path $buildDir "build.stdout.log")) { Get-Content (Join-Path $buildDir "build.stdout.log") }
-if (Test-Path (Join-Path $buildDir "build.stderr.log")) { Get-Content (Join-Path $buildDir "build.stderr.log") }
+if (Test-Path $stdoutLog) { Get-Content $stdoutLog }
+if (Test-Path $stderrLog) { Get-Content $stderrLog }
 if ($process.ExitCode -ne 0) { throw "Build failed with exit code $($process.ExitCode)." }
 $warningLimit = 1400000
 $hardLimit = 1572864
-$bins = Get-ChildItem $buildDir -Filter "*.bin" -File -Recurse -ErrorAction SilentlyContinue
+$bins = Get-ChildItem $buildDir -Filter "ThermalAnarchy.ino.bin" -File -Recurse -ErrorAction Stop
 foreach ($bin in $bins) {
   $size = $bin.Length
   if ($size -gt $hardLimit) {
@@ -86,7 +89,7 @@ foreach ($bin in $bins) {
   }
 }
 
-if(-not $Flash -and -not $Wizard){
+if(-not $Flash -and -not $Wizard -and -not $BuildOnly){
   $flashChoice=Read-Host "Build complete. Flash $Profile now? [y/N]"
   if($flashChoice -match '^[yY]'){
     $Port=Read-Host "COM port"

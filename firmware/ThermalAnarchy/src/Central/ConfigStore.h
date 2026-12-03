@@ -11,6 +11,7 @@ struct CentralConfig {
   float stopDifferentialC = 0.5f;
   bool openWindowDetection = true;
   bool seasonalHeatingEnabled = true;
+  bool internetAccessEnabled = true;
   uint32_t revision = 1;
 };
 

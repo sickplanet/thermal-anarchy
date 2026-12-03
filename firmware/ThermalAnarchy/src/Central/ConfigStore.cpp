@@ -11,6 +11,7 @@ void ConfigStore::load(RoomSettings& rooms, CentralConfig& c) {
   c.stopDifferentialC=prefs_.getFloat("stopDiff",0.5f);
   c.openWindowDetection=prefs_.getBool("openWin",true);
   c.seasonalHeatingEnabled=prefs_.getBool("seasonHeat",true);
+  c.internetAccessEnabled=prefs_.getBool("internet",true);
   c.revision=prefs_.getUInt("revision",1);
   if (c.heatingMode>2) c.heatingMode=2;
   if (!isfinite(c.startDifferentialC)||c.startDifferentialC<0.5f||c.startDifferentialC>5.0f) c.startDifferentialC=0.5f;
@@ -49,6 +50,7 @@ bool ConfigStore::saveConfig(const CentralConfig& c) {
   ok &= prefs_.putFloat("stopDiff",c.stopDifferentialC)>0;
   ok &= prefs_.putBool("openWin",c.openWindowDetection)>0;
   ok &= prefs_.putBool("seasonHeat",c.seasonalHeatingEnabled)>0;
+  ok &= prefs_.putBool("internet",c.internetAccessEnabled)>0;
   ok &= prefs_.putUInt("revision",c.revision)>0;
   return ok;
 }

@@ -18,7 +18,7 @@ class HCRoomRadio {
   bool verify(const HCRoomRxFrame &frame) const;
   bool sendPairRequest(uint8_t deviceId, const char *name);
   bool sendSensor(uint8_t deviceId, float rawTemperatureC, float humidityPct, uint32_t uptimeSeconds);
-  bool sendNodeInfo(uint8_t deviceId);
+  bool sendNodeInfo(uint8_t deviceId,const char*firmwareVersion);
   bool sendTime(uint8_t gatewayId, uint32_t unixEpoch);
   bool sendRoomSettings(uint8_t gatewayId, uint8_t roomId, float targetC, float offsetC,
                         uint32_t revision=0, const char *roomName=nullptr);
@@ -26,6 +26,10 @@ class HCRoomRadio {
   bool sendScheduleSettings(uint8_t gatewayId, uint8_t roomId, const HCRoomScheduleConfig &schedule);
   bool requestState(uint8_t gatewayId);
   bool sendPairWindow(uint8_t gatewayId, uint8_t seconds=60);
+  bool sendOtaAck(uint8_t status,uint32_t requestSequence);
+  bool sendOtaRequest(uint8_t targetDeviceId,const char*assetUrl,const char*littleFsUrl);
+  bool sendNetworkPolicy(uint8_t targetDeviceId,bool internetAccessEnabled);
+  bool sendPartitionInfo(uint8_t deviceId);
   uint32_t lastSentSequence() const { return lastSentSequence_; }
   bool recentlySent(uint32_t intervalMs) const { return sent_ && (uint32_t)(millis()-lastSendMs_)<intervalMs; }
   const uint8_t *centralMac() const { return centralMac_; }

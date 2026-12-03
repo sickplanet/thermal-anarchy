@@ -23,7 +23,11 @@ class EspNowTransport {
   bool sendCentralState(const uint8_t mac[6],uint8_t gatewayId,const HCThermostatSettings &settings);
   bool sendCentralTelemetry(const uint8_t mac[6],bool relayOn,bool outputEnabled);
   bool sendRoomInfo(const uint8_t mac[6],const RegisteredDevice &device);
+  bool sendPartitionInfo(const uint8_t mac[6],uint8_t deviceId);
+  bool sendPartitionInfo(const uint8_t mac[6],const RegisteredDevice&device);
   bool sendRoomState(const uint8_t mac[6],uint8_t gatewayId,const HCRoomSnapshot &snapshot);
+  bool sendOtaRequest(const uint8_t mac[6],uint8_t targetDeviceId,const char*assetUrl,const char*littleFsUrl);
+  bool sendNetworkPolicy(const uint8_t mac[6],uint8_t targetDeviceId,bool enabled);
   bool sendTime(const uint8_t mac[6],uint8_t gatewayId,uint32_t epoch,uint32_t sequence);
   bool ready()const{return ready_;}
   bool recentlySent(uint32_t intervalMs)const{return sent_&&(uint32_t)(millis()-lastSendMs_)<intervalMs;}

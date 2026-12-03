@@ -125,7 +125,24 @@ jobs:
           cd "${RUNNER_TEMP}/thermal-anarchy-build/${{ matrix.profile }}"
           mv ThermalAnarchy.ino.bin \
             "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin"
+          cp ThermalAnarchy.ino.bootloader.bin \
+            "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bootloader.bin"
+          cp ThermalAnarchy.ino.partitions.bin \
+            "${{ matrix.profile }}-${{ needs.version.outputs.version }}.partitions.bin"
+          cp "$HOME/.arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions/boot_app0.bin" \
+            "${{ matrix.profile }}-${{ needs.version.outputs.version }}.boot-app0.bin"
           sha256sum "${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin" > SHA256
+
+      - name: Build LittleFS web assets
+        if: matrix.profile == 'Server' || matrix.profile == 'CentralServer'
+        shell: bash
+        run: |
+          MKLITTLEFS="$(find "$HOME/.arduino15/packages/esp32/tools/mklittlefs" -type f -name mklittlefs | sort | tail -1)"
+          test -x "$MKLITTLEFS"
+          "$MKLITTLEFS" \
+            -c firmware/ThermalAnarchy/data \
+            -b 4096 -p 256 -s 983040 \
+            "${RUNNER_TEMP}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.littlefs.bin"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -133,6 +150,10 @@ jobs:
           name: ${{ matrix.profile }}-${{ needs.version.outputs.version }}
           path: |
             ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.bootloader.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.partitions.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.boot-app0.bin
+            ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/${{ matrix.profile }}-${{ needs.version.outputs.version }}.littlefs.bin
             ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/ThermalAnarchy.ino.bootloader.bin
             ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/ThermalAnarchy.ino.partitions.bin
             ${{ runner.temp }}/thermal-anarchy-build/${{ matrix.profile }}/SHA256
@@ -154,7 +175,13 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-assets
-          find release -type f -name '*-${{ needs.version.outputs.version }}.bin' -exec cp -f {} release-assets/ \;
+          find release -type f \
+            \( -name '*-${{ needs.version.outputs.version }}.bin' \
+               -o -name '*-${{ needs.version.outputs.version }}.bootloader.bin' \
+               -o -name '*-${{ needs.version.outputs.version }}.partitions.bin' \
+               -o -name '*-${{ needs.version.outputs.version }}.boot-app0.bin' \
+               -o -name '*-${{ needs.version.outputs.version }}.littlefs.bin' \) \
+            -exec cp -f {} release-assets/ \;
 
           PRERELEASE=""
           if [ "${GITHUB_REF_NAME}" = "dev" ]; then

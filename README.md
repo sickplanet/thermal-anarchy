@@ -4,7 +4,7 @@
 
 ThermalAnarchy is one Arduino ESP32 firmware platform with four build profiles:
 
-- `Central`: boiler relay, local sensors, display and buttons
+- `Central`: boiler relay, local sensors, display, buttons and embedded status web page
 - `Room`: DHT room sensor and optional display
 - `Server`: coordinator, web UI, Wi-Fi and scheduling
 - `CentralServer`: combined Central and Server capabilities
@@ -36,7 +36,7 @@ Open **Run and Debug** and select one of:
 - `ThermalAnarchy: Room`
 - `ThermalAnarchy: CentralServer`
 
-The launch configurations call [tools/build.ps1](/d:/repos/HeaterControl/tools/build.ps1). They compile first and ask whether to flash after a successful build. The Wizard also asks for profile, COM port, custom pin layout and optional LittleFS upload.
+The launch configurations call [tools/build.ps1](./tools/build.ps1). They compile first and ask whether to flash after a successful build. The Wizard also asks for profile, COM port, custom pin layout and optional LittleFS upload. Use `-BuildOnly` for non-interactive validation.
 
 Terminal examples:
 
@@ -75,18 +75,57 @@ Application OTA must preserve NVS and LittleFS. Changing the partition layout re
 
 ## Web interface
 
-RoomUnitServer and CentralServer profiles serve the local UI from LittleFS. The web interface includes:
+RoomUnitServer and CentralServer profiles serve the full local UI from LittleFS. Central serves a small authenticated firmware-built status page at its LAN IP; it does not require LittleFS. The web interface includes:
 
 - CentralUnit and room status
 - Heating controls and room schedules
 - Network and fallback AP settings
 - Firmware/update settings
-- GitHub update URL
+- Preconfigured `https://github.com/sickplanet/thermal-anarchy` update repository
+- `dev`/`main` release-channel selection (`dev` is the local default)
+- Per-board next-flash profile selection
+- Per-board direct-Internet allow/disable policy
 - Device diagnostics
-- Flash partition name, offset and size
+- Full-width color-segmented flash partition chart with partition name, offset and size
 - Firmware, chip, SDK, reset reason and memory information
 
-Board state is exposed as JSON and ESP-NOW control messages remain separate from firmware transport.
+Board state is exposed as JSON. `/api/devices` returns local and remote board details, while `/api/device-config?id=<id>` reads or writes the next profile and Internet policy. `/api/update/device` checks the selected release channel and starts OTA for the selected board. ESP-NOW carries authenticated control messages and metadata only; firmware binaries transfer over HTTPS.
+
+Remote profile changes are role changes, not cosmetic labels. Select only profiles compatible with the installed sensors, relay, GPIO wiring and board hardware. Direct Internet disabled rejects direct GitHub OTA; server-relayed firmware streaming remains separate planned work.
+
+When the shared protocol changes, flash Central and Server together over USB, upload Server LittleFS assets, then migrate Room nodes to the matching protocol generation before remote OTA. The current protocol is v7.
+
+## OTA and LittleFS behavior
+
+GitHub updates use the release asset API, not the browser download-page URL. The configured `dev` channel selects `dev-v*` releases; `main` selects stable `v*` releases.
+
+The release workflow publishes:
+
+- the profile application at OTA slot 0,
+- bootloader and partition-table images for USB web flashing,
+- the OTA boot selector,
+- a profile-specific LittleFS image for `Server` and `CentralServer`.
+
+An application OTA does not overwrite NVS. For a Server or CentralServer update, the installer downloads and verifies the application image, then downloads and writes the matching LittleFS image to the data partition before restarting. The authenticated remote OTA message carries both asset URLs, so changing a Central board to CentralServer also installs that profile's web files. If the release contains no LittleFS asset (for example an older release), the firmware reports “application only” and leaves the installed web files unchanged. Central and Room profiles do not install a web filesystem.
+
+OTA is still a staged release feature rather than a guarantee: firmware images are checked for size and ESP32 update verification, but cryptographic release signing and full rollback-health confirmation remain planned.
+
+## GitHub Pages web flasher
+
+[web-flasher/](./web-flasher/) is a static browser installer deployed by [.github/workflows/pages.yml](./.github/workflows/pages.yml). Enable **GitHub Pages → Source: GitHub Actions** once in repository settings; later pushes publish the same page through the Pages workflow.
+
+The flasher:
+
+- supports current Chrome/Edge Web Serial;
+- reads the board profile and firmware version from boot serial;
+- detects the ESP32 chip and 4 MB flash size;
+- reads and validates all heater-control partition offsets and sizes;
+- warns and requires confirmation for unknown or changed profiles;
+- lets the operator choose `dev` or `main`, release version and board profile;
+- flashes bootloader, partition table, OTA selector, application and optional LittleFS;
+- preserves NVS and does not erase the whole chip.
+
+The flasher requires a GitHub release generated by the updated workflow. Older releases may lack bootloader/LittleFS support assets and are intentionally rejected by the flasher.
 
 ## Git and releases
 

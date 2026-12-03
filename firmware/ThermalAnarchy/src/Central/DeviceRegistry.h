@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include "HeaterConfig.h"
+#include "HeaterProtocol.h"
 
 struct RegisteredDevice {
   bool used = false;
@@ -12,6 +13,14 @@ struct RegisteredDevice {
   uint32_t lastSequence = 0;
   uint32_t uptimeSeconds = 0;
   uint32_t infoReceivedAtMs = 0, freeHeap = 0, freePsram = 0;
+  uint32_t psramSize = 0, flashSize = 0, sketchSize = 0, resetReason = 0;
+  char firmwareVersion[16]{}, chipModel[16]{}, boardModel[24]{}, sdkVersion[16]{};
+  uint8_t chipRevision = 0, cpuFreqMHz = 0, cpuCores = 0, otaSupported = 0;
+  char wifiSsid[33]{}, ipAddress[16]{};
+  int16_t wifiRssi = -127;
+  uint8_t wifiConnected = 0, wifiChannel = 0;
+  uint8_t partitionCount = 0;
+  HCPartitionWire partitions[6]{};
   bool hasMemoryInfo = false;
   int16_t rssi = -127;
   HCRoomReading reading{};

@@ -379,7 +379,7 @@ function openHeating() {
 function openNetwork() {
   const n = state.network;
   if (state.networkDraft) writeForm(state.networkDraft);
-  else if (n) writeForm({staSsid:n.ssid, staPassword:'', apSsid:n.apSsid, apPassword:'', minSecurity:n.minSecurity, internetAccessEnabled:n.internetAccessEnabled?'1':'0', updateSource:n.updateSource||'github_direct', githubUpdateUrl:n.githubUpdateUrl||''});
+  else if (n) writeForm({staSsid:n.ssid, staPassword:'', apSsid:n.apSsid, apPassword:'', minSecurity:n.minSecurity, internetAccessEnabled:n.internetAccessEnabled?'1':'0', updateSource:n.updateSource||'github_direct', githubUpdateUrl:n.githubUpdateUrl||'https://github.com/sickplanet/thermal-anarchy', releaseChannel:n.releaseChannel||'dev'});
   showResult('networkResult', state.networkDraft ? 'Unsaved edits restored.' : '');
   openDialog('networkDialog');
 }
@@ -388,32 +388,49 @@ function renderDeviceInfo() {
   const fresh = state.gatewayOnline && !!s?.centralConnected;
   const values = id === 0 ? [
     ['Device', 'CentralUnit'], ['ESP-NOW MAC', s?.centralMac || '--'],
-    ['Firmware', s?.firmwareVersion || '--'], ['Reset reason', 'Not reported by ESP-NOW telemetry'],
-    ['Chip', s?.chipModel ? `${s.chipModel} · rev ${s.chipRevision || '--'}` : 'ESP32'],
-    ['CPU / flash', s?.cpuFreqMHz ? `${s.cpuFreqMHz} MHz · ${memory(s.flashSize)}` : '--'],
+    ['Firmware', fresh ? (s?.centralFirmware || '--') : '--'], ['Reset reason', fresh ? (s?.centralResetReason || '--') : '--'],
+    ['Board', fresh ? (s?.centralBoardModel || '--') : '--'],
+    ['Chip', fresh && s?.centralChipModel ? `${s.centralChipModel} · rev ${s.centralChipRevision ?? '--'}` : '--'],
+    ['CPU', fresh && finite(s?.centralCpuFreqMHz) ? `${s.centralCpuFreqMHz} MHz · ${s.centralCpuCores || '?'} core(s)` : '--'],
+    ['Flash / speed', fresh && finite(s?.centralFlashSize) ? `${memory(s.centralFlashSize)} · ${s.centralFlashSpeedMHz || '--'} MHz` : '--'],
+    ['Sketch / free app space', fresh && finite(s?.centralSketchSize) ? `${memory(s.centralSketchSize)} / ${memory(s.centralFreeSketchSpace)}` : '--'],
+    ['SDK', fresh ? (s?.centralSdkVersion || '--') : '--'],
     ['Connection', fresh ? 'Responding' : 'Unavailable'],
     ['Uptime', fresh ? uptime(s?.centralUptime) : '--'],
     ['Free heap', fresh ? memory(s?.centralFreeHeap) : '--'],
-    ['Free PSRAM', fresh ? memory(s?.centralFreePsram) : '--'],
-    ['Wi-Fi / IP', 'Not connected to router']
+    ['PSRAM', fresh ? `${memory(s?.centralFreePsram)} free / ${memory(s?.centralPsramSize)} total` : '--'],
+    ['Wi-Fi', fresh ? (s?.centralWifiConnected ? `${s.centralWifiSsid || 'Connected'} · ${s.centralWifiRssi} dBm · ch ${s.centralWifiChannel}` : 'Disconnected') : '--'],
+    ['IP address', fresh && s?.centralWifiConnected ? (s.centralIp || '--') : '--'],
+    ['OTA', fresh ? (s?.centralOtaSupported ? 'Supported' : 'Unavailable') : '--']
   ] : id === 1 ? [
     ['Device', 'RoomUnitServer'], ['ESP-NOW MAC', s?.gatewayMac || '--'],
     ['Firmware', s?.firmwareVersion || '--'], ['Reset reason', s?.resetReason || '--'],
+    ['Board', 'DOIT ESP32 DevKit V1'],
     ['Chip', s?.chipModel ? `${s.chipModel} · rev ${s.chipRevision || '--'}` : 'ESP32'],
     ['CPU / flash', s?.cpuFreqMHz ? `${s.cpuFreqMHz} MHz · ${memory(s.flashSize)}` : '--'],
+    ['Flash speed', finite(s?.flashSpeedMHz) ? `${s.flashSpeedMHz} MHz` : '--'],
+    ['Sketch size', memory(s?.sketchSize)],
     ['SDK', s?.sdkVersion || '--'], ['Free flash', s?.flashSize ? memory(s.flashSize - (s.sketchSize || 0)) : '--'],
     ['Wi-Fi', s?.staConnected ? `${s.ssid} · ${s.rssi} dBm` : (s?.apActive ? 'Fallback AP' : 'Disconnected')],
     ['IP address', s?.staConnected ? s.ip : (s?.apActive ? s.apIp : '--')],
     ['Uptime', uptime(s?.uptime)], ['Free heap', memory(s?.freeHeap)], ['Free PSRAM', memory(s?.gatewayFreePsram)],
-    ['ESP-NOW RSSI at CentralUnit', fresh && room?.online ? `${room.rssi} dBm` : '--']
+    ['OTA', 'Supported']
   ] : [
     ['Device', room?.name || `Room ${id}`], ['ESP-NOW MAC', fresh ? room?.mac || '--' : '--'],
     ['Connection', fresh && room?.online ? 'Online' : 'Unavailable'],
+    ['Firmware', room?.firmwareVersion || '--'], ['Reset reason', room?.resetReason || '--'],
+    ['Board', room?.boardModel || '--'],
+    ['Chip', room?.chipModel ? `${room.chipModel} · rev ${room.chipRevision ?? '--'}` : '--'],
+    ['CPU', finite(room?.cpuFreqMHz) ? `${room.cpuFreqMHz} MHz · ${room.cpuCores || '?'} core(s)` : '--'],
+    ['Flash / sketch', finite(room?.flashSize) ? `${memory(room.flashSize)} / ${memory(room.sketchSize)}` : '--'],
+    ['SDK', room?.sdkVersion || '--'],
     ['Uptime at last reading', fresh ? uptime(room?.nodeUptime) : '--'],
     ['Last sensor reading', fresh && finite(room?.lastSeen) ? `${room.lastSeen} s ago` : '--'],
     ['ESP-NOW RSSI at CentralUnit', fresh && room?.online ? `${room.rssi} dBm` : '--'],
-    ['Free heap', fresh ? memory(room?.freeHeap) : '--'], ['Free PSRAM', fresh ? memory(room?.freePsram) : '--'],
-    ['Wi-Fi / IP', 'Not connected to router']
+    ['Free heap', fresh ? memory(room?.freeHeap) : '--'], ['PSRAM', fresh ? `${memory(room?.freePsram)} / ${memory(room?.psramSize)}` : '--'],
+    ['Wi-Fi', room?.wifiConnected ? `${room.wifiSsid || 'Connected'} · ${room.wifiRssi} dBm · ch ${room.wifiChannel}` : 'Disconnected'],
+    ['IP address', room?.wifiConnected ? (room.ipAddress || '--') : '--'],
+    ['OTA', room?.otaSupported ? 'Supported' : 'Unavailable']
   ];
   $('infoDialogTitle').textContent = id === 0 ? 'CentralUnit · ESP32 System Info' : `${room?.name || 'Room'} · ESP32 System Info`;
   $('infoDialogSubtitle').textContent = `Device ID ${id}`;
@@ -423,23 +440,39 @@ function renderDeviceInfo() {
   }));
   const partitionRoot=$('partitionDiagnostics');
   if(partitionRoot){
-    if(id===1 && Array.isArray(s?.partitions)){
-      const total=s.partitions.reduce((n,p)=>n+(finite(p.size)?p.size:0),0);
+    const partitions=id===1?s?.partitions:id===0?s?.centralPartitions:room?.partitions;
+    if(Array.isArray(partitions) && partitions.length){
+      const total=partitions.reduce((n,p)=>n+(finite(p.size)?p.size:0),0);
+      const colors=['#3b82f6','#06b6d4','#8b5cf6','#22c55e','#f59e0b','#ef4444'];
       partitionRoot.innerHTML='<h3>Flash partitions</h3>'+
-        '<div class="partition-chart">'+s.partitions.map(p=>{
-          const percent=total?Math.max(1,(p.size/total)*100):0;
-          return `<div class="partition-bar"><span>${escapeHtml(p.name||'partition')} · ${Math.round(p.size/1024)} KiB</span><i style="width:${percent}%"></i></div>`;
-        }).join('')+'</div>'+
+        '<div class="partition-chart"><div class="partition-labels">'+partitions.map(p=>{
+          const percent=total?(p.size/total)*100:0;
+          return `<span style="flex:${percent} 1 0" title="${escapeHtml(p.name||'partition')} · ${memory(p.size)}">${escapeHtml(p.name||'partition')} · ${Math.round(p.size/1024)} KiB</span>`;
+        }).join('')+'</div><div class="partition-track">'+partitions.map((p,index)=>{
+          const percent=total?(p.size/total)*100:0;
+          return `<i style="flex:${percent} 1 0;background:${colors[index%colors.length]}" title="${escapeHtml(p.name||'partition')} · ${memory(p.size)}"></i>`;
+        }).join('')+'</div></div>'+
         '<table class="partition-table"><thead><tr><th>Name</th><th>Type</th><th>Offset</th><th>Size</th></tr></thead><tbody>'+
-        s.partitions.map(p=>`<tr><td>${escapeHtml(p.name||'')}</td><td>${escapeHtml(p.type||'')}</td><td>0x${Number(p.offset||0).toString(16)}</td><td>${memory(p.size)}</td></tr>`).join('')+
+        partitions.map(p=>`<tr><td>${escapeHtml(p.name||'')}</td><td>${escapeHtml(p.type||'')}</td><td>0x${Number(p.offset||0).toString(16)}</td><td>${memory(p.size)}</td></tr>`).join('')+
         '</tbody></table>';
     }else{
       partitionRoot.innerHTML='';
     }
   }
+  const updateButton=$('deviceUpdateButton');
+  const supported=id===1?true:id===0?!!s?.centralOtaSupported:!!room?.otaSupported;
+  const configProfile=id===0?s?.centralNextProfile:id===1?s?.serverNextProfile:room?.nextProfile;
+  const internetAllowed=id===0?s?.centralInternetAllowed:id===1?s?.serverInternetAllowed:room?.internetAccessEnabled;
+  $('deviceNextProfile').value=configProfile|| (id===0?'Central':id===1?'Server':'Room');
+  $('deviceInternetAccess').value=internetAllowed?'1':'0';
+  updateButton.disabled=state.commandBusy||state.updating||!state.gatewayOnline||(id!==1&& !fresh)||!supported;
+  updateButton.textContent=`Update ${id===0?'CentralUnit':id===1?'RoomUnitServer':(room?.name||'this board')} from GitHub`;
+  $('deviceUpdateHint').textContent=!supported?'OTA is not reported as supported by this board.':id===0&&s?.relayOn?'CentralUnit OTA is safety-blocked until the boiler relay is off.':'Checks GitHub for the selected board profile, then starts an OTA update without erasing configuration.';
 }
 function openDeviceInfo(id) {
   state.activeInfoId = id;
+  showResult('deviceUpdateResult','');
+  showResult('deviceConfigResult','');
   renderDeviceInfo();
   openDialog('infoDialog');
 }
@@ -601,6 +634,33 @@ $('updateForm').addEventListener('submit', async event => {
 $('centralSettingsButton').addEventListener('click', () => openRoom(0));
 $('centralGearButton').addEventListener('click', () => openRoom(0));
 $('centralInfoButton').addEventListener('click', () => openDeviceInfo(0));
+$('saveDeviceConfig').addEventListener('click', async () => {
+  const id=state.activeInfoId,button=$('saveDeviceConfig');
+  if(id===null||id===undefined)return;
+  button.disabled=true;
+  try{
+    const result=await api('/api/device-config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id,profile:$('deviceNextProfile').value,internetAccessEnabled:$('deviceInternetAccess').value})});
+    showResult('deviceConfigResult',Number.isInteger(result.sequence)?'Policy saved and command sent to the board.':'Board update policy saved.','ok');
+    await refreshDashboard();renderDeviceInfo();
+  }catch(error){showResult('deviceConfigResult',error.message,'error');toast(error.message,true);}
+  finally{button.disabled=false;}
+});
+$('deviceUpdateButton').addEventListener('click', async () => {
+  const id=state.activeInfoId,button=$('deviceUpdateButton');
+  if(id===null||id===undefined||button.disabled)return;
+  button.disabled=true;showResult('deviceUpdateResult','Checking GitHub and starting the selected board update…');
+  try{
+    if(id===1){
+      state.updating=true;
+      const result=await api('/api/update/device',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id})},180000);
+      showResult('deviceUpdateResult',`Firmware ${result.tag||''} accepted. RoomUnitServer is restarting.`,'ok');
+    }else{
+      await sendCommand('/api/update/device',{id},19);
+      showResult('deviceUpdateResult','Update request accepted by CentralUnit. The target board is downloading firmware.','ok');
+    }
+  }catch(error){showResult('deviceUpdateResult',error.message,'error');toast(error.message,true);}
+  finally{state.updating=false;button.disabled=false;renderDeviceInfo();}
+});
 document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', async () => {
   const c = state.config, mode = Number(button.dataset.mode);
   if (!c?.synced || mode === c.mode || !canControl() || state.pendingHeating || state.heatingDraft) return;

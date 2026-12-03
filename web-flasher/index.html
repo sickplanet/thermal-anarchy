@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ThermalAnarchy Web Flasher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">THERMALANARCHY INSTALLER</p>
+      <h1>ESP32 Web Flasher</h1>
+      <p>Inspect, validate and flash a board without installing Arduino IDE or esptool. Existing NVS settings are preserved.</p>
+    </div>
+    <a class="repo-link" href="https://github.com/sickplanet/thermal-anarchy" target="_blank" rel="noreferrer">GitHub repository</a>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="step-number">1</div>
+      <h2>Choose a release</h2>
+      <div class="form-grid">
+        <label>Branch<select id="branch"><option value="dev">dev (recommended)</option><option value="main">main stable</option></select></label>
+        <label>Version<select id="version" disabled><option>Loading releases…</option></select></label>
+        <label>Board profile<select id="profile"><option>Central</option><option>Room</option><option>Server</option><option>CentralServer</option></select></label>
+        <label class="check"><input id="includeLittleFs" type="checkbox" checked><span>Update LittleFS web assets when available</span></label>
+      </div>
+      <p class="muted" id="releaseSummary">Loading the latest GitHub releases…</p>
+    </section>
+
+    <section class="card">
+      <div class="step-number">2</div>
+      <h2>Connect and inspect</h2>
+      <p>Use Chrome or Edge on a desktop. Close Arduino Serial Monitor and any other program using the COM port.</p>
+      <button class="button secondary" id="connect" type="button">Connect USB board</button>
+      <div id="deviceReport" class="device-report empty">No board connected.</div>
+    </section>
+
+    <section class="card">
+      <div class="step-number">3</div>
+      <h2>Review safety checks</h2>
+      <div id="checks" class="checks"><div class="check-item pending">Connect a board to run compatibility checks.</div></div>
+      <label class="confirm hidden" id="roleConfirm"><input id="allowProfileChange" type="checkbox"><span>I confirm the selected profile matches the board wiring and accept that a different or unknown installed role cannot be auto-validated.</span></label>
+      <button class="button primary" id="flash" type="button" disabled>Validate before flashing</button>
+      <p class="muted" id="flashHint">The button is enabled only when the chip, 4 MB flash and partition layout checks pass.</p>
+      <div class="progress hidden" id="progressWrap"><div id="progressBar"></div></div>
+      <pre class="log" id="log" aria-live="polite">Ready.</pre>
+    </section>
+
+    <section class="notice">
+      <strong>Keep USB recovery available.</strong>
+      The flasher writes only the bootloader, partition table, boot selector, selected app slot and optional LittleFS partition. It does not erase the NVS partition or the whole chip.
+    </section>
+  </main>
+
+  <footer>ThermalAnarchy · esptool-js powered · GitHub Pages</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

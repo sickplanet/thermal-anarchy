@@ -59,55 +59,36 @@ void HCWebServerManager::serveAsset(const char*path,const char*type){if(!filesys
 void HCWebServerManager::error(uint16_t c,const char*m){server_.send(c,"application/json; charset=utf-8",String("{\"ok\":false,\"error\":\"")+m+"\"}");}
 void HCWebServerManager::acceptedCommand(){server_.send(202,"application/json; charset=utf-8",String("{\"ok\":true,\"sequence\":")+String(app_->commandSequence())+"}");}
 bool HCWebServerManager::parseClock(const String&s,uint16_t&out){if(s.length()!=5||s[2]!=':')return false;for(int i:{0,1,3,4})if(s[i]<'0'||s[i]>'9')return false;int h=s.substring(0,2).toInt(),m=s.substring(3,5).toInt();if(h>23||m>59)return false;out=(uint16_t)(h*60+m);return true;}
-namespace {
-static const char GITHUB_CA[] = R"EOF(
------BEGIN CERTIFICATE-----
-MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh
-MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
-d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
-MjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVT
-MRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j
-b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG
-9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI
-2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx
-1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQ
-q2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5Wz
-tCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQ
-vIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAP
-BgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV
-5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY
-1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4
-NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NG
-Fdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ91
-8rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTe
-pLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTfl
-MrY=
------END CERTIFICATE-----
-)EOF";
-}
-
-bool HCWebServerManager::checkGithubUpdate(){
+bool HCWebServerManager::checkGithubUpdate(const char*profileOverride){
   otaStatus_="Checking GitHub...";
   otaAvailable_=false;
   otaLatestTag_.clear();
   otaLatestAssetUrl_.clear();
+  otaLatestLittleFsUrl_.clear();
+  if(!app_->networkConfig().internetAccessEnabled){otaStatus_="Direct Internet access is disabled for RoomUnitServer";return false;}
   if(WiFi.status()!=WL_CONNECTED){otaStatus_="Wi-Fi not connected";return false;}
   WiFiClientSecure secure;
-  secure.setCACert(GITHUB_CA);
+  secure.useBuiltinCACertBundle();
   HTTPClient http;
   http.setTimeout(15000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  String api="https://api.github.com/repos/";
-  api+=HeatingSecrets::GITHUB_OWNER;api+="/";api+=HeatingSecrets::GITHUB_REPOSITORY;api+="/releases?per_page=20";
+  String repository=String(app_->networkConfig().githubUpdateUrl);repository.trim();
+  int githubPrefix=repository.indexOf("github.com/");
+  if(githubPrefix>=0)repository=repository.substring(githubPrefix+11);
+  else if(repository.startsWith("https://")){repository.remove(0,8);int slash=repository.indexOf('/');repository=slash>=0?repository.substring(slash+1):String();}
+  if(repository.endsWith(".git"))repository.remove(repository.length()-4);
+  while(repository.endsWith("/"))repository.remove(repository.length()-1);
+  if(repository.indexOf('/')<1){otaStatus_="Invalid GitHub repository URL";return false;}
+  String api="https://api.github.com/repos/"+repository+"/releases?per_page=20";
   if(!http.begin(secure,api)){otaStatus_="Unable to contact GitHub";return false;}
   http.addHeader("Accept","application/vnd.github+json");
   http.addHeader("User-Agent","ThermalAnarchy-ESP32");
   int code=http.GET();
-  if(code!=200){otaStatus_="GitHub HTTP "+String(code);http.end();return false;}
+  if(code!=200){otaStatus_="GitHub request failed: "+http.errorToString(code)+ " ("+String(code)+")";http.end();return false;}
   String body=http.getString();
   http.end();
   if(body.length()<16){otaStatus_="Empty GitHub response";return false;}
-  const bool dev=strncmp(HeatingSecrets::RELEASE_CHANNEL,"dev",3)==0;
+  const bool dev=strcmp(app_->networkConfig().releaseChannel,"dev")==0;
   int pos=0;
   while(pos<(int)body.length()){
     int tagPos=body.indexOf("\"tag_name\":\"",pos);
@@ -122,18 +103,29 @@ bool HCWebServerManager::checkGithubUpdate(){
     if(channelOk){
       String segment=body.substring(tagEnd,nextRelease);
 #if defined(HC_PROFILE_CENTRAL_SERVER)
-      const char*profile="CentralServer";
+      const char*profile=profileOverride?profileOverride:"CentralServer";
 #else
-      const char*profile="Server";
+      const char*profile=profileOverride?profileOverride:"Server";
 #endif
       int namePos=segment.indexOf(String("\"name\":\"")+profile+"-");
       if(namePos>=0){
-        int urlPos=segment.indexOf("\"browser_download_url\":\"",namePos);
+        int urlPos=segment.lastIndexOf("\"url\":\"",namePos);
         if(urlPos>=0){
-          int urlStart=urlPos+26;
+          int urlStart=urlPos+7;
           int urlEnd=segment.indexOf('"',urlStart);
           otaLatestTag_=tag;
           otaLatestAssetUrl_=segment.substring(urlStart,urlEnd);
+          int fsNamePos=segment.indexOf(String("\"name\":\"")+profile+"-");
+          while(fsNamePos>=0){
+            int fsNameEnd=segment.indexOf('"',fsNamePos+8);
+            String assetName=segment.substring(fsNamePos+8,fsNameEnd);
+            if(assetName.endsWith(".littlefs.bin")){
+              int fsUrlPos=segment.lastIndexOf("\"url\":\"",fsNamePos);
+              if(fsUrlPos>=0)otaLatestLittleFsUrl_=segment.substring(fsUrlPos+7,segment.indexOf('"',fsUrlPos+7));
+              break;
+            }
+            fsNamePos=segment.indexOf(String("\"name\":\"")+profile+"-",fsNameEnd);
+          }
           otaAvailable_=otaLatestTag_.length()>0;
           otaStatus_=otaAvailable_?"Update available: "+otaLatestTag_: "No compatible release";
           return otaAvailable_;
@@ -146,25 +138,24 @@ bool HCWebServerManager::checkGithubUpdate(){
   return false;
 }
 
-bool HCWebServerManager::downloadGithubUpdate(){
-  if(!otaAvailable_||!otaLatestAssetUrl_.length()){
-    otaStatus_="Check for updates first";
-    return false;
-  }
+bool HCWebServerManager::downloadGithubAsset(const String&url,uint8_t imageType){
   WiFiClientSecure secure;
-  secure.setCACert(GITHUB_CA);
+  secure.useBuiltinCACertBundle();
   HTTPClient http;
   http.setTimeout(30000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  if(!http.begin(secure,otaLatestAssetUrl_)){otaStatus_="Unable to open firmware asset";return false;}
+  if(!http.begin(secure,url)){otaStatus_="Unable to open GitHub API asset URL";return false;}
   http.addHeader("Accept","application/octet-stream");
+  http.addHeader("X-GitHub-Api-Version","2022-11-28");
   http.addHeader("User-Agent","ThermalAnarchy-ESP32");
   int code=http.GET();
   if(code!=200){otaStatus_="Firmware download HTTP "+String(code);http.end();return false;}
   int total=http.getSize();
-  if(total<=0||total>1572864){otaStatus_="Firmware size outside OTA slot";http.end();return false;}
+  const int maximum=imageType==U_SPIFFS?983040:1572864;
+  if(total<=0||total>maximum){otaStatus_="Firmware size outside target partition";http.end();return false;}
   otaStarted_=true;otaFinished_=false;otaError_.clear();
-  if(!Update.begin(total)){otaStatus_="Unable to start OTA partition";Update.printError(Serial);http.end();otaStarted_=false;return false;}
+  if(imageType==U_SPIFFS)LittleFS.end();
+  if(!Update.begin(total,imageType)){otaStatus_="Unable to start OTA partition";Update.printError(Serial);http.end();otaStarted_=false;return false;}
   WiFiClient*stream=http.getStreamPtr();
   uint8_t buffer[1024];int remaining=total;
   while(remaining>0){
@@ -176,6 +167,25 @@ bool HCWebServerManager::downloadGithubUpdate(){
   http.end();
   if(remaining!=0||!Update.end(true)){otaStatus_="OTA verification failed";Update.abort();otaStarted_=false;return false;}
   otaStarted_=false;otaFinished_=true;otaStatus_="Firmware accepted; restarting";
+  return true;
+}
+
+bool HCWebServerManager::verifyGithubUpdate(){
+  if(!otaAvailable_||!otaLatestAssetUrl_.length()){otaStatus_="Check for updates first";return false;}
+  WiFiClientSecure secure;secure.useBuiltinCACertBundle();HTTPClient http;http.setTimeout(30000);http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  if(!http.begin(secure,otaLatestAssetUrl_)){otaStatus_="Unable to open GitHub API asset URL";return false;}
+  http.addHeader("Accept","application/octet-stream");http.addHeader("X-GitHub-Api-Version","2022-11-28");http.addHeader("User-Agent","ThermalAnarchy-ESP32");
+  int code=http.GET();int total=http.getSize();http.end();
+  if(code!=200){otaStatus_="Firmware verify HTTP "+String(code);return false;}
+  if(total<=0||total>1572864){otaStatus_="Firmware size outside OTA slot";return false;}
+  otaStatus_="GitHub firmware asset reachable: "+String(total)+" bytes"+(otaLatestLittleFsUrl_.length()?"; LittleFS asset included":"; application only");
+  return true;
+}
+
+bool HCWebServerManager::downloadGithubUpdate(){
+  if(!downloadGithubAsset(otaLatestAssetUrl_,U_FLASH))return false;
+  if(otaLatestLittleFsUrl_.length()&&!downloadGithubAsset(otaLatestLittleFsUrl_,U_SPIFFS))return false;
+  otaStatus_="Firmware and web assets accepted; restarting";
   app_->scheduleRestart();
   return true;
 }
@@ -200,9 +210,23 @@ bool HCWebServerManager::begin(RoomUnitServerApp&a){app_=&a;if(!HC_WEB_USER[0]||
  server_.on("/api/config",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->configJson());});
  server_.on("/api/rooms",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->roomsJson());});
  server_.on("/api/network",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->networkJson());});
+ server_.on("/api/devices",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->devicesJson());});
+ server_.on("/api/device-config",HTTP_GET,[this](){if(!authenticate())return;if(!server_.hasArg("id")){error(400,"id is required");return;}int id=server_.arg("id").toInt();if(id<0||id>=HC_MAX_ROOMS){error(400,"Invalid device ID");return;}HCDeviceUpdateConfig c=app_->deviceUpdateConfig((uint8_t)id);String json=String("{\"ok\":true,\"id\":")+id+",\"profile\":\""+String(c.profile)+"\",\"internetAccessEnabled\":"+(c.internetAccessEnabled?"true":"false")+"}";server_.send(200,"application/json; charset=utf-8",json);});
+ server_.on("/api/device-config",HTTP_POST,[this](){if(!authenticate())return;int id=server_.arg("id").toInt();if(id<0||id>=HC_MAX_ROOMS){error(400,"Invalid device ID");return;}HCDeviceUpdateConfig c{};String profile=server_.arg("profile");snprintf(c.profile,sizeof(c.profile),"%s",profile.c_str());c.internetAccessEnabled=server_.arg("internetAccessEnabled")=="1";if(!app_->saveDeviceUpdateConfig((uint8_t)id,c)){error(400,"Invalid device profile");return;}if(id!=1){if(!app_->pushDeviceNetworkPolicy((uint8_t)id,c.internetAccessEnabled)){error(503,"Saved for next connection; board policy could not be sent now");return;}acceptedCommand();return;}server_.send(200,"application/json; charset=utf-8","{\"ok\":true}");});
  server_.on("/api/command",HTTP_GET,[this](){if(!authenticate())return;server_.send(200,"application/json; charset=utf-8",app_->commandJson());});
- server_.on("/api/update/check",HTTP_GET,[this](){if(!authenticate())return;bool available=checkGithubUpdate();String json="{\"ok\":true,\"available\":"+String(available?"true":"false")+",\"tag\":\""+otaLatestTag_+"\",\"status\":\""+otaStatus_+"\"}";server_.send(200,"application/json; charset=utf-8",json);});
+ server_.on("/api/update/check",HTTP_GET,[this](){if(!authenticate())return;bool available=checkGithubUpdate();String json="{\"ok\":true,\"available\":"+String(available?"true":"false")+",\"tag\":\""+otaLatestTag_+"\",\"webAssets\":"+String(otaLatestLittleFsUrl_.length()?"true":"false")+",\"status\":\""+otaStatus_+"\"}";server_.send(200,"application/json; charset=utf-8",json);});
+ server_.on("/api/update/verify",HTTP_GET,[this](){if(!authenticate())return;bool checked=checkGithubUpdate()&&verifyGithubUpdate();server_.send(checked?200:503,"application/json; charset=utf-8",String("{\"ok\":")+(checked?"true":"false")+",\"tag\":\""+otaLatestTag_+"\",\"webAssets\":"+(otaLatestLittleFsUrl_.length()?"true":"false")+",\"status\":\""+otaStatus_+"\"}");});
  server_.on("/api/update/github",HTTP_POST,[this](){if(!authenticate())return;if(!checkGithubUpdate()){error(404,otaStatus_.c_str());return;}if(!downloadGithubUpdate()){error(503,otaStatus_.c_str());return;}server_.send(200,"application/json; charset=utf-8","{\"ok\":true}");});
+ server_.on("/api/update/device",HTTP_POST,[this](){
+   if(!authenticate())return;if(!server_.hasArg("id")){error(400,"id is required");return;}
+   int id=server_.arg("id").toInt();if(id<0||id>=HC_MAX_ROOMS){error(400,"Invalid device ID");return;}
+   HCDeviceUpdateConfig config=app_->deviceUpdateConfig((uint8_t)id);
+   if(!config.internetAccessEnabled|| (id==1&&!app_->networkConfig().internetAccessEnabled)){error(403,"Direct Internet access is disabled for this board");return;}
+   if(id==1){if(!checkGithubUpdate(config.profile)){error(404,otaStatus_.c_str());return;}if(!downloadGithubUpdate()){error(503,otaStatus_.c_str());return;}server_.send(200,"application/json; charset=utf-8","{\"ok\":true,\"tag\":\""+otaLatestTag_+"\"}");return;}
+   if(!checkGithubUpdate(config.profile)){error(404,otaStatus_.c_str());return;}
+   if(!app_->requestDeviceUpdate((uint8_t)id,otaLatestAssetUrl_.c_str(),otaLatestLittleFsUrl_.c_str())){error(503,"Device link unavailable or another CentralUnit command is pending");return;}
+   acceptedCommand();
+ });
  server_.on("/api/refresh",HTTP_POST,[this](){if(!authenticate())return;if(!app_->refreshCentralState()){error(503,"CentralUnit link unavailable");return;}server_.send(202,"application/json; charset=utf-8","{\"ok\":true}");});
  server_.on("/api/room",HTTP_POST,[this](){if(!authenticate())return;if(!server_.hasArg("id")||!server_.hasArg("target")||!server_.hasArg("offset")||!server_.hasArg("name")){error(400,"id, name, target and offset are required");return;}int id=server_.arg("id").toInt();float t=server_.arg("target").toFloat(),o=server_.arg("offset").toFloat();String n=server_.arg("name");if(id<0||id>=HC_MAX_ROOMS||!isfinite(t)||!isfinite(o)||t<5||t>35||o< -5||o>5||!n.length()||n.length()>=HC_NAME_LEN){error(400,"Invalid room setting values");return;}if(!app_->submitRoom(id,t,o,n)){error(503,"Not synchronized, radio unavailable or another command is pending");return;}acceptedCommand();});
  server_.on("/api/thermostat",HTTP_POST,[this](){if(!authenticate())return;int id=server_.arg("selectedRoom").toInt(),mode=server_.arg("mode").toInt();float a=server_.arg("startDiff").toFloat(),b=server_.arg("stopDiff").toFloat();bool w=server_.arg("openWindow")=="1",ss=server_.arg("seasonalAllowed")=="1";if(id<0||id>=HC_MAX_ROOMS||mode<0||mode>2||!app_->submitThermostat(id,mode,a,b,w,ss)){error(400,"Invalid thermostat setting or CentralUnit link unavailable");return;}acceptedCommand();});
@@ -236,6 +260,6 @@ bool HCWebServerManager::begin(RoomUnitServerApp&a){app_=&a;if(!HC_WEB_USER[0]||
      Serial.println("[OTA] Firmware upload aborted");
    }
  });
- server_.on("/api/network",HTTP_POST,[this](){if(!authenticate())return;HCNetworkConfig c=app_->networkConfig();String ss=server_.arg("ssid"),ap=server_.arg("apSsid"),sec=server_.arg("minSecurity"),github=server_.arg("githubUpdateUrl");if(ss.length()>32||ap.length()==0||ap.length()>32||github.length()>128){error(400,"Network value length invalid");return;}snprintf(c.ssid,sizeof(c.ssid),"%s",ss.c_str());if(server_.hasArg("password")&&server_.arg("password").length())snprintf(c.password,sizeof(c.password),"%s",server_.arg("password").c_str());snprintf(c.apSsid,sizeof(c.apSsid),"%s",ap.c_str());if(server_.hasArg("apPassword")&&server_.arg("apPassword").length())snprintf(c.apPassword,sizeof(c.apPassword),"%s",server_.arg("apPassword").c_str());c.minSecurity=(uint8_t)sec.toInt();c.internetAccessEnabled=server_.arg("internetAccessEnabled")=="1";String updateSource=server_.arg("updateSource");c.updateSource=updateSource=="server_relay"?1:0;snprintf(c.githubUpdateUrl,sizeof(c.githubUpdateUrl),"%s",github.c_str());if(!app_->submitNetwork(c)){error(400,"Invalid network policy, security value or AP password (8-63 characters)");return;}server_.send(202,"application/json; charset=utf-8","{\"ok\":true}");});
+ server_.on("/api/network",HTTP_POST,[this](){if(!authenticate())return;HCNetworkConfig c=app_->networkConfig();String ss=server_.arg("ssid"),ap=server_.arg("apSsid"),sec=server_.arg("minSecurity"),github=server_.arg("githubUpdateUrl"),channel=server_.arg("releaseChannel");if(ss.length()>32||ap.length()==0||ap.length()>32||github.length()>128||channel.length()>7){error(400,"Network value length invalid");return;}snprintf(c.ssid,sizeof(c.ssid),"%s",ss.c_str());if(server_.hasArg("password")&&server_.arg("password").length())snprintf(c.password,sizeof(c.password),"%s",server_.arg("password").c_str());snprintf(c.apSsid,sizeof(c.apSsid),"%s",ap.c_str());if(server_.hasArg("apPassword")&&server_.arg("apPassword").length())snprintf(c.apPassword,sizeof(c.apPassword),"%s",server_.arg("apPassword").c_str());c.minSecurity=(uint8_t)sec.toInt();c.internetAccessEnabled=server_.arg("internetAccessEnabled")=="1";String updateSource=server_.arg("updateSource");c.updateSource=updateSource=="server_relay"?1:0;snprintf(c.githubUpdateUrl,sizeof(c.githubUpdateUrl),"%s",github.c_str());snprintf(c.releaseChannel,sizeof(c.releaseChannel),"%s",channel.c_str());if(!app_->submitNetwork(c)){error(400,"Invalid network, release channel, security value or AP password");return;}server_.send(202,"application/json; charset=utf-8","{\"ok\":true}");});
  server_.onNotFound([this](){if(isApRequest()&&server_.method()==HTTP_GET){server_.sendHeader("Location",String("http://")+WiFi.softAPIP().toString()+"/");server_.send(302,"text/plain","Open ThermalAnarchy");return;}if(!authenticate())return;server_.send(404,"text/plain; charset=utf-8","Not found");});server_.begin();started_=true;Serial.println("[WEB] Authenticated HTTP server started");return true;}
 void HCWebServerManager::handleClient(){if(started_)server_.handleClient();}
