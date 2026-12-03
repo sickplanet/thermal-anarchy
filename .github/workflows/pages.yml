@@ -2,7 +2,7 @@ name: ThermalAnarchy web flasher
 
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
     paths:
       - web-flasher/**
       - .github/workflows/pages.yml
