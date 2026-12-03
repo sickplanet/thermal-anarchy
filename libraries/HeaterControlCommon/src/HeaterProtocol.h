@@ -3,7 +3,7 @@
 #include "HeaterConfig.h"
 
 static constexpr uint32_t HC_PACKET_MAGIC = 0x48454154;
-static constexpr uint8_t HC_PROTOCOL_VERSION = 6;
+static constexpr uint8_t HC_PROTOCOL_VERSION = 7;
 static constexpr uint8_t HC_AUTH_TAG_LEN = 16;
 static constexpr size_t HC_MAX_PACKET_SIZE = 250;
 
@@ -241,7 +241,8 @@ struct __attribute__((packed)) HCPartitionInfoPacket {
 struct __attribute__((packed)) HCOtaRequestPacket {
   HCPacketHeader header;
   uint8_t targetDeviceId;
-  char assetUrl[160];
+  char assetUrl[96];
+  char littleFsUrl[96];
   uint8_t authTag[HC_AUTH_TAG_LEN];
 };
 

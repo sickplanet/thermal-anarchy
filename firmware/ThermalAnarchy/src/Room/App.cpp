@@ -20,6 +20,7 @@ bool RoomNodeApp::downloadOta(){
   if(!otaRequested_||otaAssetUrl_.length()==0||otaDownloading_)return false;
   WiFiClientSecure secure;secure.useBuiltinCACertBundle();HTTPClient http;http.setTimeout(30000);http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   if(!http.begin(secure,otaAssetUrl_))return false;http.addHeader("Accept","application/octet-stream");http.addHeader("User-Agent","ThermalAnarchy-Room");
+  http.addHeader("X-GitHub-Api-Version","2022-11-28");
   int code=http.GET();if(code!=200){http.end();return false;}int total=http.getSize();if(total<=0||total>1572864){http.end();return false;}
   if(!Update.begin(total)){http.end();return false;}WiFiClient*stream=http.getStreamPtr();uint8_t buffer[1024];int remaining=total;otaDownloading_=true;state_="OTA DOWNLOAD";
   while(remaining>0){int got=stream->readBytes(buffer,(remaining<1024)?remaining:1024);if(got<=0)break;if(Update.write(buffer,got)!=(size_t)got){Update.abort();otaDownloading_=false;http.end();return false;}remaining-=got;}

@@ -27,7 +27,7 @@ class HCRoomRadio {
   bool requestState(uint8_t gatewayId);
   bool sendPairWindow(uint8_t gatewayId, uint8_t seconds=60);
   bool sendOtaAck(uint8_t status,uint32_t requestSequence);
-  bool sendOtaRequest(uint8_t targetDeviceId,const char*assetUrl);
+  bool sendOtaRequest(uint8_t targetDeviceId,const char*assetUrl,const char*littleFsUrl);
   bool sendNetworkPolicy(uint8_t targetDeviceId,bool internetAccessEnabled);
   bool sendPartitionInfo(uint8_t deviceId);
   uint32_t lastSentSequence() const { return lastSentSequence_; }

@@ -10,6 +10,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Update.h>
+#include <LittleFS.h>
 #include <HeatingSecrets.h>
 #include "../FirmwareVersion.h"
 
@@ -230,10 +231,10 @@ void CentralApp::handleFrame(const EspNowRxFrame&f){
     RegisteredDevice*target=p->targetDeviceId?devices_.byId(p->targetDeviceId):nullptr;
     if(p->targetDeviceId==0){
       if(relay_.isOn()){radio_.sendAck(f.mac,HC_OTA_REQUEST,2,config_.revision,h->sequence);log("Remote OTA rejected while boiler relay is on");return;}
-      otaAssetUrl_=p->assetUrl;otaLatestTag_="remote request";otaAvailable_=true;otaRequested_=true;
+      otaAssetUrl_=p->assetUrl;otaLittleFsUrl_=p->littleFsUrl;otaLatestTag_="remote request";otaAvailable_=true;otaRequested_=true;
       radio_.sendAck(f.mac,HC_OTA_REQUEST,0,config_.revision,h->sequence);log("Remote OTA requested by RoomUnitServer");return;
     }
-    if(!target||!target->reading.online||!radio_.sendOtaRequest(target->mac,p->targetDeviceId,p->assetUrl)){
+    if(!target||!target->reading.online||!radio_.sendOtaRequest(target->mac,p->targetDeviceId,p->assetUrl,p->littleFsUrl)){
       radio_.sendAck(f.mac,HC_OTA_REQUEST,1,config_.revision,h->sequence);return;
     }
     radio_.sendAck(f.mac,HC_OTA_REQUEST,0,config_.revision,h->sequence);log("OTA request forwarded to remote board");return;
@@ -318,9 +319,9 @@ bool CentralApp::checkGithubUpdate(){
       String segment=body.substring(tagEnd,next);
       int namePos=segment.indexOf("\"name\":\"Central-");
       if(namePos>=0){
-        int urlPos=segment.indexOf("\"browser_download_url\":\"",namePos);
+        int urlPos=segment.lastIndexOf("\"url\":\"",namePos);
         if(urlPos>=0){
-          int urlStart=urlPos+26,urlEnd=segment.indexOf('"',urlStart);
+          int urlStart=urlPos+7,urlEnd=segment.indexOf('"',urlStart);
           otaLatestTag_=tag;
           otaAssetUrl_=segment.substring(urlStart,urlEnd);
           otaAvailable_=otaAssetUrl_.length()>0&&tag!=String("dev-v")+HC_FIRMWARE_VERSION&&tag!=String("v")+HC_FIRMWARE_VERSION;
@@ -334,23 +335,24 @@ bool CentralApp::checkGithubUpdate(){
 }
 bool CentralApp::downloadGithubUpdate(){
   if(!otaAvailable_||otaAssetUrl_.length()==0||relay_.isOn())return false;
+  otaDownloading_=true;
   WiFiClientSecure secure;
   secure.useBuiltinCACertBundle();
   HTTPClient http;
   http.setTimeout(30000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  if(!http.begin(secure,otaAssetUrl_))return false;
+  if(!http.begin(secure,otaAssetUrl_)){otaDownloading_=false;return false;}
   http.addHeader("Accept","application/octet-stream");
+  http.addHeader("X-GitHub-Api-Version","2022-11-28");
   http.addHeader("User-Agent","ThermalAnarchy-Central");
   int code=http.GET();
-  if(code!=200){http.end();return false;}
+  if(code!=200){http.end();otaDownloading_=false;return false;}
   int total=http.getSize();
-  if(total<=0||total>1572864){http.end();return false;}
-  if(!Update.begin(total)){http.end();return false;}
+  if(total<=0||total>1572864){http.end();otaDownloading_=false;return false;}
+  if(!Update.begin(total,U_FLASH)){http.end();otaDownloading_=false;return false;}
   WiFiClient*stream=http.getStreamPtr();
   uint8_t buffer[1024];
   int remaining=total;
-  otaDownloading_=true;
   relay_.setDemand(false,true);
   while(remaining>0){
     int got=stream->readBytes(buffer,(remaining<1024)?remaining:1024);
@@ -360,6 +362,17 @@ bool CentralApp::downloadGithubUpdate(){
   }
   http.end();
   if(remaining!=0||!Update.end(true)){Update.abort();otaDownloading_=false;return false;}
+  if(otaLittleFsUrl_.length()){
+    WiFiClientSecure fsSecure;fsSecure.useBuiltinCACertBundle();HTTPClient fsHttp;fsHttp.setTimeout(30000);fsHttp.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+    if(!fsHttp.begin(fsSecure,otaLittleFsUrl_)){otaDownloading_=false;return false;}
+    fsHttp.addHeader("Accept","application/octet-stream");fsHttp.addHeader("X-GitHub-Api-Version","2022-11-28");fsHttp.addHeader("User-Agent","ThermalAnarchy-Central");
+    int fsCode=fsHttp.GET(),fsTotal=fsHttp.getSize();
+    if(fsCode!=200||fsTotal<=0||fsTotal>983040){fsHttp.end();otaDownloading_=false;return false;}
+    LittleFS.end();if(!Update.begin(fsTotal,U_SPIFFS)){fsHttp.end();otaDownloading_=false;return false;}
+    WiFiClient*fsStream=fsHttp.getStreamPtr();int fsRemaining=fsTotal;
+    while(fsRemaining>0){int got=fsStream->readBytes(buffer,(fsRemaining<1024)?fsRemaining:1024);if(got<=0)break;if(Update.write(buffer,got)!=(size_t)got){Update.abort();fsHttp.end();otaDownloading_=false;return false;}fsRemaining-=got;}
+    fsHttp.end();if(fsRemaining!=0||!Update.end(true)){Update.abort();otaDownloading_=false;return false;}
+  }
   otaDownloading_=false;
   otaRestartRequested_=true;
   otaRestartAtMs_=millis()+3000;

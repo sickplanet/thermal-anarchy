@@ -48,7 +48,7 @@ class CentralApp {
   bool fallbackActive_=false,pairing_=false,bootReady_=false,haveLocalState_=false,previousLocalValid_=false,configValid_=false,otaAvailable_=false,otaDownloading_=false,otaRestartRequested_=false,otaRequested_=false;
   uint8_t previousWindowRoomId_=255;
   uint32_t pairingUntil_=0,lastSensorMs_=0,lastControlMs_=0,lastUiMs_=0,lastOnlineMs_=0,bootSafeUntilMs_=0,otaCheckAtMs_=0,otaRestartAtMs_=0;
-  String otaLatestTag_,otaAssetUrl_;
+  String otaLatestTag_,otaAssetUrl_,otaLittleFsUrl_;
   uint8_t stateGatewayMac_[6]{},stateNextRoom_=0;
   bool statePending_=false,stateCentralPending_=false,stateTelemetryPending_=false,statePartitionPending_=false,stateRoomInfoPending_=false,stateRoomPartitionPending_=false;
   uint32_t stateSendAt_=0,lastTelemetryMs_=0;
