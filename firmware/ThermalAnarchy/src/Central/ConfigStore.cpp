@@ -12,6 +12,10 @@ void ConfigStore::load(RoomSettings& rooms, CentralConfig& c) {
   c.openWindowDetection=prefs_.getBool("openWin",true);
   c.seasonalHeatingEnabled=prefs_.getBool("seasonHeat",true);
   c.internetAccessEnabled=prefs_.getBool("internet",true);
+  snprintf(c.githubUpdateUrl,sizeof(c.githubUpdateUrl),"%s",prefs_.getString("githubUrl",HeatingSecrets::GITHUB_UPDATE_URL).c_str());
+  snprintf(c.releaseChannel,sizeof(c.releaseChannel),"%s",prefs_.getString("relChannel",HeatingSecrets::RELEASE_CHANNEL).c_str());
+  if(!c.githubUpdateUrl[0])snprintf(c.githubUpdateUrl,sizeof(c.githubUpdateUrl),"%s",HeatingSecrets::GITHUB_UPDATE_URL);
+  if(strcmp(c.releaseChannel,"dev")&&strcmp(c.releaseChannel,"main"))snprintf(c.releaseChannel,sizeof(c.releaseChannel),"dev");
   c.revision=prefs_.getUInt("revision",1);
   if (c.heatingMode>2) c.heatingMode=2;
   if (!isfinite(c.startDifferentialC)||c.startDifferentialC<0.5f||c.startDifferentialC>5.0f) c.startDifferentialC=0.5f;
@@ -51,6 +55,8 @@ bool ConfigStore::saveConfig(const CentralConfig& c) {
   ok &= prefs_.putBool("openWin",c.openWindowDetection)>0;
   ok &= prefs_.putBool("seasonHeat",c.seasonalHeatingEnabled)>0;
   ok &= prefs_.putBool("internet",c.internetAccessEnabled)>0;
+  ok &= prefs_.putString("githubUrl",c.githubUpdateUrl)>0;
+  ok &= prefs_.putString("relChannel",c.releaseChannel)>0;
   ok &= prefs_.putUInt("revision",c.revision)>0;
   return ok;
 }

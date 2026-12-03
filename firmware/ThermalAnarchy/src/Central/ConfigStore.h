@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include "RoomSettings.h"
 #include "ScheduleEngine.h"
+#include <HeatingSecrets.h>
 
 struct CentralConfig {
   uint8_t selectedRoomId = 0;
@@ -12,6 +13,8 @@ struct CentralConfig {
   bool openWindowDetection = true;
   bool seasonalHeatingEnabled = true;
   bool internetAccessEnabled = true;
+  char githubUpdateUrl[129] = {};
+  char releaseChannel[8] = {};
   uint32_t revision = 1;
 };
 

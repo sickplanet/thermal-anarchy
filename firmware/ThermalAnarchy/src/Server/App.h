@@ -17,7 +17,7 @@ class RoomUnitServerApp {
   bool requestDeviceUpdate(uint8_t deviceId,const char*assetUrl,const char*littleFsUrl){return radio_.requestOta(deviceId,assetUrl,littleFsUrl);}
   HCDeviceUpdateConfig deviceUpdateConfig(uint8_t id){return store_.loadDeviceUpdateConfig(id);}
   bool saveDeviceUpdateConfig(uint8_t id,const HCDeviceUpdateConfig&c){return store_.saveDeviceUpdateConfig(id,c);}
-  bool pushDeviceNetworkPolicy(uint8_t id,bool enabled){return radio_.updateNetworkPolicy(id,enabled);}
+  bool pushDeviceNetworkPolicy(uint8_t id,bool enabled){return radio_.updateNetworkPolicy(id,enabled,networkConfig_.githubUpdateUrl,networkConfig_.releaseChannel);}
   bool apActive()const{return wifi_.isApMode();}
   bool commandPending()const{return radio_.commandPending();}
   uint32_t commandSequence()const{return radio_.commandSequence();}

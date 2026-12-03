@@ -379,7 +379,7 @@ function openHeating() {
 function openNetwork() {
   const n = state.network;
   if (state.networkDraft) writeForm(state.networkDraft);
-  else if (n) writeForm({staSsid:n.ssid, staPassword:'', apSsid:n.apSsid, apPassword:'', minSecurity:n.minSecurity, internetAccessEnabled:n.internetAccessEnabled?'1':'0', updateSource:n.updateSource||'github_direct', githubUpdateUrl:n.githubUpdateUrl||'https://github.com/sickplanet/thermal-anarchy', releaseChannel:n.releaseChannel||'dev'});
+  else if (n) writeForm({staSsid:n.ssid, staPassword:'', apSsid:n.apSsid, apPassword:'', minSecurity:n.minSecurity, internetAccessEnabled:n.internetAccessEnabled?'1':'0', updateSource:n.updateSource||'github_direct', githubUpdateUrl:n.githubUpdateUrl||'', releaseChannel:n.releaseChannel||'dev'});
   showResult('networkResult', state.networkDraft ? 'Unsaved edits restored.' : '');
   openDialog('networkDialog');
 }

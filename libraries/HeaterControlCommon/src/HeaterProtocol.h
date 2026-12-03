@@ -3,7 +3,7 @@
 #include "HeaterConfig.h"
 
 static constexpr uint32_t HC_PACKET_MAGIC = 0x48454154;
-static constexpr uint8_t HC_PROTOCOL_VERSION = 7;
+static constexpr uint8_t HC_PROTOCOL_VERSION = 8;
 static constexpr uint8_t HC_AUTH_TAG_LEN = 16;
 static constexpr size_t HC_MAX_PACKET_SIZE = 250;
 
@@ -250,6 +250,8 @@ struct __attribute__((packed)) HCNetworkPolicyPacket {
   HCPacketHeader header;
   uint8_t targetDeviceId;
   uint8_t internetAccessEnabled;
+  char githubUpdateUrl[129];
+  char releaseChannel[8];
   uint8_t authTag[HC_AUTH_TAG_LEN];
 };
 

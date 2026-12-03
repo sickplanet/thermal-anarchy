@@ -10,15 +10,15 @@
 ## Current implementation status (2026-12-03)
 
 - One Arduino sketch builds `Central`, `Room`, `Server` and `CentralServer`.
-- The current profiles use protocol v7 and the validated 4 MB dual-OTA/LittleFS layout.
+- The current profiles use protocol v8 and the validated 4 MB dual-OTA/LittleFS layout.
 - RoomUnitServer provides authenticated diagnostics, schedules, room control, board telemetry, selected-profile OTA and board update-policy APIs.
 - CentralUnit has an authenticated embedded status page and `/api/status` without requiring LittleFS.
 - Connected boards report firmware, chip/board, CPU, flash, memory, reset, Wi-Fi and partition information.
 - Per-board next-flash profile and direct-Internet policy are persisted by RoomUnitServer. Direct Internet disabled rejects direct GitHub OTA; server-relayed firmware streaming remains planned.
 - GitHub OTA defaults to `https://github.com/sickplanet/thermal-anarchy`, uses release channel `dev`, resolves release assets through the GitHub API and uses the ESP32 core's built-in CA bundle.
-- Server/CentralServer releases publish a LittleFS image. Server and remote CentralServer updates apply and verify the application image first, then replace the LittleFS data partition and restart. The protocol-v7 OTA command carries both asset URLs. NVS is not erased.
+- Server/CentralServer releases publish a LittleFS image. Server and remote CentralServer updates apply and verify the application image first, then replace the LittleFS data partition and restart. The protocol-v8 OTA command carries both asset URLs and the configured repository/channel policy. NVS is not erased.
 - The live GitHub Pages Web Serial flasher at `https://sickplanet.github.io/thermal-anarchy/` selects branch/version/profile, reads firmware identity and partition layout, validates the ESP32 classic 4 MB target, and performs segmented flash writes without full-chip erase.
-- CentralUnit and RoomUnitServer are verified over USB as the paired local controller set. Existing Room nodes require a USB migration to protocol v7 before receiving the new remote OTA command.
+- CentralUnit and RoomUnitServer are verified over USB as the paired local controller set. Existing Room nodes require a USB migration to protocol v8 before receiving the new remote OTA command.
 - OTA no-write verification currently reaches the selected GitHub application asset and reports its size. OTA signature validation, rollback health confirmation and complete mixed-version acceptance testing remain planned.
 
 ---
@@ -415,9 +415,9 @@ namespace HeatingSecrets {
     inline constexpr char WIFI_PASSWORD[] = "LOCAL_ONLY_PASSWORD";
     inline constexpr uint8_t WIFI_CHANNEL = 0; // 0 = follow/detect AP
 
-    inline constexpr char GITHUB_OWNER[] = "OWNER";
-    inline constexpr char GITHUB_REPOSITORY[] = "ThermalAnarchy";
-    inline constexpr char RELEASE_CHANNEL[] = "stable";
+    inline constexpr char GITHUB_UPDATE_URL[] =
+        "https://github.com/OWNER/ThermalAnarchy";
+    inline constexpr char RELEASE_CHANNEL[] = "main";
 
     // Public verification key only. Never put the signing private key here.
     inline constexpr char OTA_PUBLIC_KEY[] = "PUBLIC_KEY_PLACEHOLDER";

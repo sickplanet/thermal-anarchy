@@ -218,12 +218,14 @@ void CentralApp::handleFrame(const EspNowRxFrame&f){
     if(p->targetDeviceId==0){
       CentralConfig previous=config_;
       config_.internetAccessEnabled=p->internetAccessEnabled!=0;
+      snprintf(config_.githubUpdateUrl,sizeof(config_.githubUpdateUrl),"%s",p->githubUpdateUrl[0]?p->githubUpdateUrl:HeatingSecrets::GITHUB_UPDATE_URL);
+      snprintf(config_.releaseChannel,sizeof(config_.releaseChannel),"%s",p->releaseChannel[0]?p->releaseChannel:HeatingSecrets::RELEASE_CHANNEL);
       ++config_.revision;
       if(!saveConfig()){config_=previous;saveConfig();radio_.sendAck(f.mac,HC_NETWORK_POLICY,3,config_.revision,h->sequence);return;}
       radio_.sendAck(f.mac,HC_NETWORK_POLICY,0,config_.revision,h->sequence);log(config_.internetAccessEnabled?"Direct Internet access enabled":"Direct Internet access disabled");return;
     }
     RegisteredDevice*target=devices_.byId(p->targetDeviceId);
-    if(!target||!radio_.sendNetworkPolicy(target->mac,p->targetDeviceId,p->internetAccessEnabled!=0)){radio_.sendAck(f.mac,HC_NETWORK_POLICY,1,config_.revision,h->sequence);return;}
+    if(!target||!radio_.sendNetworkPolicy(target->mac,p->targetDeviceId,*p)){radio_.sendAck(f.mac,HC_NETWORK_POLICY,1,config_.revision,h->sequence);return;}
     radio_.sendAck(f.mac,HC_NETWORK_POLICY,0,config_.revision,h->sequence);return;
   }
   if(h->type==HC_OTA_REQUEST&&f.length==sizeof(HCOtaRequestPacket)){
@@ -297,7 +299,14 @@ bool CentralApp::checkGithubUpdate(){
   HTTPClient http;
   http.setTimeout(15000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  String api="https://api.github.com/repos/sickplanet/thermal-anarchy/tags?per_page=100";
+  String repository=config_.githubUpdateUrl;repository.trim();
+  int githubPrefix=repository.indexOf("github.com/");
+  if(githubPrefix>=0)repository=repository.substring(githubPrefix+11);
+  else if(repository.startsWith("https://")){repository.remove(0,8);int slash=repository.indexOf('/');repository=slash>=0?repository.substring(slash+1):String();}
+  if(repository.endsWith(".git"))repository.remove(repository.length()-4);
+  while(repository.endsWith("/"))repository.remove(repository.length()-1);
+  if(repository.indexOf('/')<1)return false;
+  String api="https://api.github.com/repos/"+repository+"/tags?per_page=100";
   if(!http.begin(secure,api))return false;
   http.addHeader("Accept","application/vnd.github+json");
   http.addHeader("User-Agent","ThermalAnarchy-Central");
@@ -313,13 +322,13 @@ bool CentralApp::checkGithubUpdate(){
     int tagStart=tagPos+8,tagEnd=body.indexOf('"',tagStart);
     if(tagEnd<0)break;
     String tag=body.substring(tagStart,tagEnd);
-    bool devChannel=strncmp(HeatingSecrets::RELEASE_CHANNEL,"dev",3)==0;
+    bool devChannel=strcmp(config_.releaseChannel,"dev")==0;
     bool channelOk=devChannel?tag.startsWith("dev-v"):tag.startsWith("v")&&!tag.startsWith("dev-v");
     if(channelOk&&(!bestTag.length()||tag>bestTag))bestTag=tag;
     pos=tagEnd+1;
   }
   if(!bestTag.length()||bestTag==String("dev-v")+HC_FIRMWARE_VERSION||bestTag==String("v")+HC_FIRMWARE_VERSION)return false;
-  if(!http.begin(secure,String("https://api.github.com/repos/sickplanet/thermal-anarchy/releases/tags/")+bestTag))return false;
+  if(!http.begin(secure,String("https://api.github.com/repos/")+repository+"/releases/tags/"+bestTag))return false;
   http.addHeader("Accept","application/vnd.github+json");http.addHeader("User-Agent","ThermalAnarchy-Central");
   code=http.GET();if(code!=200){http.end();return false;}
   body=http.getString();http.end();

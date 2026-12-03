@@ -1,6 +1,7 @@
 import { ESPLoader, Transport } from "https://unpkg.com/esptool-js@0.4.1/bundle.js";
 
-const REPOSITORY = "sickplanet/thermal-anarchy";
+let REPOSITORY = "";
+let DEFAULT_BRANCH = "dev";
 const EXPECTED_CHIP = "ESP32";
 const FLASH_SIZE = 4 * 1024 * 1024;
 const EXPECTED_PARTITIONS = [
@@ -29,6 +30,15 @@ async function api(path) {
 }
 async function loadReleases() {
   try {
+    const configResponse = await fetch("config.json", { cache: "no-store" });
+    if (!configResponse.ok) throw new Error(`Configuration HTTP ${configResponse.status}`);
+    const config = await configResponse.json();
+    const match = String(config.githubUpdateUrl || "").match(/^https?:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/i);
+    if (!match) throw new Error("config.json githubUpdateUrl must be a GitHub repository URL");
+    REPOSITORY = match[1];
+    DEFAULT_BRANCH = config.defaultBranch === "main" ? "main" : "dev";
+    $("branch").value = DEFAULT_BRANCH;
+    $("repositoryLink").href = config.githubUpdateUrl;
     state.releases = await api("/releases?per_page=50");
     renderVersions();
   } catch (error) {

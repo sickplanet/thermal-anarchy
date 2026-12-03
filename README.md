@@ -93,7 +93,7 @@ Board state is exposed as JSON. `/api/devices` returns local and remote board de
 
 Remote profile changes are role changes, not cosmetic labels. Select only profiles compatible with the installed sensors, relay, GPIO wiring and board hardware. Direct Internet disabled rejects direct GitHub OTA; server-relayed firmware streaming remains separate planned work.
 
-When the shared protocol changes, flash Central and Server together over USB, upload Server LittleFS assets, then migrate Room nodes to the matching protocol generation before remote OTA. The current protocol is v7.
+When the shared protocol changes, flash Central and Server together over USB, upload Server LittleFS assets, then migrate Room nodes to the matching protocol generation before remote OTA. The current protocol is v8.
 
 ## OTA and LittleFS behavior
 
