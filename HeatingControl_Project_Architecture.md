@@ -17,7 +17,7 @@
 - Per-board next-flash profile and direct-Internet policy are persisted by RoomUnitServer. Direct Internet disabled rejects direct GitHub OTA; server-relayed firmware streaming remains planned.
 - GitHub OTA defaults to `https://github.com/sickplanet/thermal-anarchy`, uses release channel `dev`, resolves release assets through the GitHub API and uses the ESP32 core's built-in CA bundle.
 - Server/CentralServer releases publish a LittleFS image. Server and remote CentralServer updates apply and verify the application image first, then replace the LittleFS data partition and restart. The protocol-v7 OTA command carries both asset URLs. NVS is not erased.
-- A GitHub Pages Web Serial flasher in `web-flasher/` selects branch/version/profile, reads firmware identity and partition layout, validates the ESP32 classic 4 MB target, and performs segmented flash writes without full-chip erase.
+- The live GitHub Pages Web Serial flasher at `https://sickplanet.github.io/thermal-anarchy/` selects branch/version/profile, reads firmware identity and partition layout, validates the ESP32 classic 4 MB target, and performs segmented flash writes without full-chip erase.
 - CentralUnit and RoomUnitServer are verified over USB as the paired local controller set. Existing Room nodes require a USB migration to protocol v7 before receiving the new remote OTA command.
 - OTA no-write verification currently reaches the selected GitHub application asset and reports its size. OTA signature validation, rollback health confirmation and complete mixed-version acceptance testing remain planned.
 

@@ -38,7 +38,9 @@ async function loadReleases() {
 }
 function renderVersions() {
   const dev = $("branch").value === "dev";
-  const releases = state.releases.filter(release => dev ? release.tag_name.startsWith("dev-v") : release.tag_name.startsWith("v") && !release.tag_name.startsWith("dev-v"));
+  const releases = state.releases
+    .filter(release => dev ? release.tag_name.startsWith("dev-v") : release.tag_name.startsWith("v") && !release.tag_name.startsWith("dev-v"))
+    .sort((left, right) => right.tag_name.localeCompare(left.tag_name, undefined, { numeric: true }));
   $("version").replaceChildren(...releases.map(release => new Option(`${release.tag_name} · ${new Date(release.published_at).toLocaleDateString()}`, release.tag_name)));
   $("version").disabled = !releases.length;
   if (!releases.length) {
