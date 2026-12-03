@@ -3,7 +3,7 @@
 #include "HeaterConfig.h"
 
 static constexpr uint32_t HC_PACKET_MAGIC = 0x48454154;
-static constexpr uint8_t HC_PROTOCOL_VERSION = 5;
+static constexpr uint8_t HC_PROTOCOL_VERSION = 6;
 static constexpr uint8_t HC_AUTH_TAG_LEN = 16;
 static constexpr size_t HC_MAX_PACKET_SIZE = 250;
 
@@ -13,7 +13,7 @@ enum HCPacketType : uint8_t {
   HC_THERMOSTAT_SETTINGS=9, HC_SCHEDULE_SETTINGS=10,
   HC_STATE_REQUEST=11, HC_CENTRAL_STATE=12, HC_ROOM_STATE=13,
   HC_PAIR_WINDOW=14, HC_CENTRAL_TELEMETRY=15, HC_ROOM_INFO=16, HC_NODE_INFO=17,
-  HC_PARTITION_INFO=18, HC_OTA_REQUEST=19
+  HC_PARTITION_INFO=18, HC_OTA_REQUEST=19, HC_NETWORK_POLICY=20
 };
 
 struct __attribute__((packed)) HCPacketHeader {
@@ -245,6 +245,13 @@ struct __attribute__((packed)) HCOtaRequestPacket {
   uint8_t authTag[HC_AUTH_TAG_LEN];
 };
 
+struct __attribute__((packed)) HCNetworkPolicyPacket {
+  HCPacketHeader header;
+  uint8_t targetDeviceId;
+  uint8_t internetAccessEnabled;
+  uint8_t authTag[HC_AUTH_TAG_LEN];
+};
+
 static_assert(sizeof(HCScheduleSettingsPacket) <= HC_MAX_PACKET_SIZE, "Schedule packet too large");
 static_assert(sizeof(HCRoomStatePacket) <= HC_MAX_PACKET_SIZE, "Room state packet too large");
 static_assert(sizeof(HCCentralTelemetryPacket) <= HC_MAX_PACKET_SIZE, "Central telemetry packet too large");
@@ -252,3 +259,4 @@ static_assert(sizeof(HCRoomInfoPacket) <= HC_MAX_PACKET_SIZE, "Room info packet 
 static_assert(sizeof(HCNodeInfoPacket) <= HC_MAX_PACKET_SIZE, "Node info packet too large");
 static_assert(sizeof(HCPartitionInfoPacket) <= HC_MAX_PACKET_SIZE, "Partition info packet too large");
 static_assert(sizeof(HCOtaRequestPacket) <= HC_MAX_PACKET_SIZE, "OTA request packet too large");
+static_assert(sizeof(HCNetworkPolicyPacket) <= HC_MAX_PACKET_SIZE, "Network policy packet too large");

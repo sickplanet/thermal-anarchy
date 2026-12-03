@@ -56,6 +56,7 @@
 #define HAS_WIFI 1
 #define HAS_OTA_CLIENT 1
 #define HAS_SCHEDULER 1
+#define HAS_WEB_SERVER 1
 #endif
 
 #if defined(HC_PROFILE_ROOM)

@@ -8,3 +8,4 @@ libraries/HeatingSecrets/src/HeatingSecrets.h
 .DS_Store
 build/
 build/*
+libraries/libraries-loader-cache

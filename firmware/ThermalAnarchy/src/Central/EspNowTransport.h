@@ -27,6 +27,7 @@ class EspNowTransport {
   bool sendPartitionInfo(const uint8_t mac[6],const RegisteredDevice&device);
   bool sendRoomState(const uint8_t mac[6],uint8_t gatewayId,const HCRoomSnapshot &snapshot);
   bool sendOtaRequest(const uint8_t mac[6],uint8_t targetDeviceId,const char*assetUrl);
+  bool sendNetworkPolicy(const uint8_t mac[6],uint8_t targetDeviceId,bool enabled);
   bool sendTime(const uint8_t mac[6],uint8_t gatewayId,uint32_t epoch,uint32_t sequence);
   bool ready()const{return ready_;}
   bool recentlySent(uint32_t intervalMs)const{return sent_&&(uint32_t)(millis()-lastSendMs_)<intervalMs;}

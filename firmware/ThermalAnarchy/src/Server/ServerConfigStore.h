@@ -11,6 +11,11 @@ struct HCNetworkConfig {
   bool internetAccessEnabled=true;
   uint8_t updateSource=0; // 0 = github_direct, 1 = server_relay
   char githubUpdateUrl[129]={0};
+  char releaseChannel[8]="dev";
+};
+struct HCDeviceUpdateConfig {
+  char profile[16]="";
+  bool internetAccessEnabled=true;
 };
 class HCServerConfigStore {
  public:
@@ -19,6 +24,7 @@ class HCServerConfigStore {
   bool saveNetwork(const HCNetworkConfig&);
   bool loadThermostat(HCThermostatSettings&);bool hasThermostat();bool saveThermostat(const HCThermostatSettings&);
   bool loadRoom(uint8_t,HCRoomSnapshot&)const;bool saveRoom(uint8_t,const HCRoomSnapshot&);
+  HCDeviceUpdateConfig loadDeviceUpdateConfig(uint8_t id);bool saveDeviceUpdateConfig(uint8_t id,const HCDeviceUpdateConfig&);
  private:
   Preferences prefs_;bool ready_=false;HCRoomSnapshot roomCache_[HC_MAX_ROOMS]{};bool roomCacheValid_[HC_MAX_ROOMS]{};
 };

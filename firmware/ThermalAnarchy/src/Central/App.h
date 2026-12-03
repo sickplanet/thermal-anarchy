@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <Adafruit_ST7789.h>
 #include <Preferences.h>
+#include <WebServer.h>
 #include "ButtonManager.h"
 #include "ConfigStore.h"
 #include "DeviceRegistry.h"
@@ -41,6 +42,7 @@ class CentralApp {
   OpenWindowDetector windowDetector_;
   ScheduleEngine schedules_;
   LogBuffer logs_;
+  WebServer web_{80};
   MenuController menu_;
   uint8_t controlRoomId_=0;
   bool fallbackActive_=false,pairing_=false,bootReady_=false,haveLocalState_=false,previousLocalValid_=false,configValid_=false,otaAvailable_=false,otaDownloading_=false,otaRestartRequested_=false,otaRequested_=false;
@@ -70,4 +72,6 @@ class CentralApp {
   bool checkGithubUpdate();
   bool downloadGithubUpdate();
   void tickOta();
+  void beginWeb();
+  bool webReady_=false;
 };

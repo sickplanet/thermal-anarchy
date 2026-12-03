@@ -379,7 +379,7 @@ function openHeating() {
 function openNetwork() {
   const n = state.network;
   if (state.networkDraft) writeForm(state.networkDraft);
-  else if (n) writeForm({staSsid:n.ssid, staPassword:'', apSsid:n.apSsid, apPassword:'', minSecurity:n.minSecurity, internetAccessEnabled:n.internetAccessEnabled?'1':'0', updateSource:n.updateSource||'github_direct', githubUpdateUrl:n.githubUpdateUrl||''});
+  else if (n) writeForm({staSsid:n.ssid, staPassword:'', apSsid:n.apSsid, apPassword:'', minSecurity:n.minSecurity, internetAccessEnabled:n.internetAccessEnabled?'1':'0', updateSource:n.updateSource||'github_direct', githubUpdateUrl:n.githubUpdateUrl||'https://github.com/sickplanet/thermal-anarchy', releaseChannel:n.releaseChannel||'dev'});
   showResult('networkResult', state.networkDraft ? 'Unsaved edits restored.' : '');
   openDialog('networkDialog');
 }
@@ -461,6 +461,10 @@ function renderDeviceInfo() {
   }
   const updateButton=$('deviceUpdateButton');
   const supported=id===1?true:id===0?!!s?.centralOtaSupported:!!room?.otaSupported;
+  const configProfile=id===0?s?.centralNextProfile:id===1?s?.serverNextProfile:room?.nextProfile;
+  const internetAllowed=id===0?s?.centralInternetAllowed:id===1?s?.serverInternetAllowed:room?.internetAccessEnabled;
+  $('deviceNextProfile').value=configProfile|| (id===0?'Central':id===1?'Server':'Room');
+  $('deviceInternetAccess').value=internetAllowed?'1':'0';
   updateButton.disabled=state.commandBusy||state.updating||!state.gatewayOnline||(id!==1&& !fresh)||!supported;
   updateButton.textContent=`Update ${id===0?'CentralUnit':id===1?'RoomUnitServer':(room?.name||'this board')} from GitHub`;
   $('deviceUpdateHint').textContent=!supported?'OTA is not reported as supported by this board.':id===0&&s?.relayOn?'CentralUnit OTA is safety-blocked until the boiler relay is off.':'Checks GitHub for the selected board profile, then starts an OTA update without erasing configuration.';
@@ -468,6 +472,7 @@ function renderDeviceInfo() {
 function openDeviceInfo(id) {
   state.activeInfoId = id;
   showResult('deviceUpdateResult','');
+  showResult('deviceConfigResult','');
   renderDeviceInfo();
   openDialog('infoDialog');
 }
@@ -629,6 +634,17 @@ $('updateForm').addEventListener('submit', async event => {
 $('centralSettingsButton').addEventListener('click', () => openRoom(0));
 $('centralGearButton').addEventListener('click', () => openRoom(0));
 $('centralInfoButton').addEventListener('click', () => openDeviceInfo(0));
+$('saveDeviceConfig').addEventListener('click', async () => {
+  const id=state.activeInfoId,button=$('saveDeviceConfig');
+  if(id===null||id===undefined)return;
+  button.disabled=true;
+  try{
+    const result=await api('/api/device-config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id,profile:$('deviceNextProfile').value,internetAccessEnabled:$('deviceInternetAccess').value})});
+    showResult('deviceConfigResult',Number.isInteger(result.sequence)?'Policy saved and command sent to the board.':'Board update policy saved.','ok');
+    await refreshDashboard();renderDeviceInfo();
+  }catch(error){showResult('deviceConfigResult',error.message,'error');toast(error.message,true);}
+  finally{button.disabled=false;}
+});
 $('deviceUpdateButton').addEventListener('click', async () => {
   const id=state.activeInfoId,button=$('deviceUpdateButton');
   if(id===null||id===undefined||button.disabled)return;

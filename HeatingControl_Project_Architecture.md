@@ -2,10 +2,22 @@
 ## Project architecture, firmware logic and OTA design
 
 **Document status:** Architecture baseline / handoff for continued implementation  
-**Revision:** 3.0  
-**Updated:** 2026-12-02  
+**Revision:** 3.1
+**Updated:** 2026-12-03
 **Target platform:** Arduino framework on ESP32, developed primarily with Arduino IDE 2.x  
 **Flash target:** 4 MB per device, subject to verification against each actual board
+
+## Current implementation status (2026-12-03)
+
+- One Arduino sketch builds `Central`, `Room`, `Server` and `CentralServer`.
+- The current profiles use protocol v6 and the validated 4 MB dual-OTA/LittleFS layout.
+- RoomUnitServer provides authenticated diagnostics, schedules, room control, board telemetry, selected-profile OTA and board update-policy APIs.
+- CentralUnit has an authenticated embedded status page and `/api/status` without requiring LittleFS.
+- Connected boards report firmware, chip/board, CPU, flash, memory, reset, Wi-Fi and partition information.
+- Per-board next-flash profile and direct-Internet policy are persisted by RoomUnitServer. Direct Internet disabled rejects direct GitHub OTA; server-relayed firmware streaming remains planned.
+- GitHub OTA defaults to `https://github.com/sickplanet/thermal-anarchy`, uses release channel `dev`, and uses the ESP32 core's built-in CA bundle.
+- CentralUnit and RoomUnitServer are verified over USB as the paired local controller set. Existing Room nodes require a USB migration to protocol v6 before receiving the new remote OTA command.
+- OTA signature validation, rollback health confirmation and complete mixed-version acceptance testing remain planned.
 
 ---
 

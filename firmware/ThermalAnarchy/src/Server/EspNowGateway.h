@@ -35,6 +35,7 @@ class HCEspNowGateway {
   bool sendSensor(float t,float h,uint32_t uptime);bool sendPairRequest();bool sendTime(uint32_t epoch);bool requestState();
   bool updateRoom(uint8_t id,float target,float offset,const char*name);bool updateThermostat(const HCThermostatSettings&);bool updateSchedule(uint8_t id,const HCRoomScheduleConfig&);bool openPairingWindow(uint8_t sec=60);
   bool requestOta(uint8_t targetDeviceId,const char*assetUrl);
+  bool updateNetworkPolicy(uint8_t targetDeviceId,bool enabled);
   bool commandPending()const{return commandPending_;}bool commandDone()const{return commandDone_;}bool commandOk()const{return commandOk_;}uint8_t commandType()const{return commandType_;}uint32_t commandSequence()const{return commandSequence_;}uint32_t configRevision()const{return configRevision_;}const String&message()const{return message_;}
  private:HCRoomRadio radio_;HCServerConfigStore*store_=nullptr;bool paired_=false,received_=false,commandPending_=false,commandDone_=false,commandOk_=false,telemetryReceived_=false,centralStateReceived_=false;uint8_t commandType_=0;uint32_t commandSequence_=0,commandStartedMs_=0,configRevision_=0,lastRxSequence_=0,lastRxMs_=0,telemetryAtMs_=0,centralStateAtMs_=0;bool roomSnapshotReceived_[HC_MAX_ROOMS]{};uint32_t roomSnapshotAtMs_[HC_MAX_ROOMS]{};HCCentralTelemetryPacket telemetry_{};HCPartitionWire centralPartitions_[6]{};uint8_t centralPartitionCount_=0;HCGatewayRoomInfo roomInfo_[HC_MAX_ROOMS]{};String message_="Booting";bool beginCommand(uint8_t,bool);
 };

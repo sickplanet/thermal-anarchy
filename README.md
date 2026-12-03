@@ -4,7 +4,7 @@
 
 ThermalAnarchy is one Arduino ESP32 firmware platform with four build profiles:
 
-- `Central`: boiler relay, local sensors, display and buttons
+- `Central`: boiler relay, local sensors, display, buttons and embedded status web page
 - `Room`: DHT room sensor and optional display
 - `Server`: coordinator, web UI, Wi-Fi and scheduling
 - `CentralServer`: combined Central and Server capabilities
@@ -36,7 +36,7 @@ Open **Run and Debug** and select one of:
 - `ThermalAnarchy: Room`
 - `ThermalAnarchy: CentralServer`
 
-The launch configurations call [tools/build.ps1](/d:/repos/HeaterControl/tools/build.ps1). They compile first and ask whether to flash after a successful build. The Wizard also asks for profile, COM port, custom pin layout and optional LittleFS upload.
+The launch configurations call [tools/build.ps1](./tools/build.ps1). They compile first and ask whether to flash after a successful build. The Wizard also asks for profile, COM port, custom pin layout and optional LittleFS upload. Use `-BuildOnly` for non-interactive validation.
 
 Terminal examples:
 
@@ -75,18 +75,25 @@ Application OTA must preserve NVS and LittleFS. Changing the partition layout re
 
 ## Web interface
 
-RoomUnitServer and CentralServer profiles serve the local UI from LittleFS. The web interface includes:
+RoomUnitServer and CentralServer profiles serve the full local UI from LittleFS. Central serves a small authenticated firmware-built status page at its LAN IP; it does not require LittleFS. The web interface includes:
 
 - CentralUnit and room status
 - Heating controls and room schedules
 - Network and fallback AP settings
 - Firmware/update settings
-- GitHub update URL
+- Preconfigured `https://github.com/sickplanet/thermal-anarchy` update repository
+- `dev`/`main` release-channel selection (`dev` is the local default)
+- Per-board next-flash profile selection
+- Per-board direct-Internet allow/disable policy
 - Device diagnostics
-- Flash partition name, offset and size
+- Full-width color-segmented flash partition chart with partition name, offset and size
 - Firmware, chip, SDK, reset reason and memory information
 
-Board state is exposed as JSON and ESP-NOW control messages remain separate from firmware transport.
+Board state is exposed as JSON. `/api/devices` returns local and remote board details, while `/api/device-config?id=<id>` reads or writes the next profile and Internet policy. `/api/update/device` checks the selected release channel and starts OTA for the selected board. ESP-NOW carries authenticated control messages and metadata only; firmware binaries transfer over HTTPS.
+
+Remote profile changes are role changes, not cosmetic labels. Select only profiles compatible with the installed sensors, relay, GPIO wiring and board hardware. Direct Internet disabled rejects direct GitHub OTA; server-relayed firmware streaming remains separate planned work.
+
+When the shared protocol changes, flash Central and Server together over USB, upload Server LittleFS assets, then migrate Room nodes to the matching protocol generation before remote OTA. The current protocol is v6.
 
 ## Git and releases
 

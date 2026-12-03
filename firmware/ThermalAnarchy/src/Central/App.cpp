@@ -14,32 +14,6 @@
 #include "../FirmwareVersion.h"
 
 CentralApp::CentralApp():display_(PIN_TFT_CS,PIN_TFT_DC,PIN_TFT_RST){}
-namespace {
-static const char GITHUB_CA[] = R"EOF(
------BEGIN CERTIFICATE-----
-MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh
-MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
-d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
-MjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVT
-MRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j
-b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG
-9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI
-2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx
-1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQ
-q2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5Wz
-tCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQ
-vIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAP
-BgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV
-5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY
-1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4
-NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NG
-Fdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ91
-8rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTe
-pLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTfl
-MrY=
------END CERTIFICATE-----
-)EOF";
-}
 void CentralApp::log(const char*t){logs_.add(t);Serial.printf("[EVENT] %s\n",t);}
 void CentralApp::begin(){
   Serial.begin(115200);delay(100);
@@ -67,6 +41,9 @@ void CentralApp::begin(){
     WiFi.setAutoReconnect(true);
     WiFi.begin(HC_WIFI_SSID,HC_WIFI_PASSWORD);
   }
+  #if defined(HC_PROFILE_CENTRAL)
+  beginWeb();
+  #endif
   otaCheckAtMs_=millis()+60000UL;
   Serial.printf("[MAC] CentralUnit STA MAC: %s\n", WiFi.macAddress().c_str());
   if(radio_.ready()){for(uint8_t i=0;i<devices_.count();++i){const RegisteredDevice*d=devices_.byIndex(i);if(d)radio_.addEncryptedPeer(d->mac);}}
@@ -78,6 +55,7 @@ void CentralApp::begin(){
   bootReady_=true;draw();
 }
 void CentralApp::loop(){
+  if(webReady_)web_.handleClient();
   handleRx();
   tickGatewayState();
   tickGatewayTelemetry();
@@ -234,6 +212,19 @@ void CentralApp::handleFrame(const EspNowRxFrame&f){
     const auto*p=(const HCTimePacket*)f.data;if(source->id==1&&p->gatewayDeviceId==1)clock_.acceptNtp(p->time);return;
   }
   if(source->id!=1)return;
+  if(h->type==HC_NETWORK_POLICY&&f.length==sizeof(HCNetworkPolicyPacket)){
+    const auto*p=(const HCNetworkPolicyPacket*)f.data;
+    if(p->targetDeviceId==0){
+      CentralConfig previous=config_;
+      config_.internetAccessEnabled=p->internetAccessEnabled!=0;
+      ++config_.revision;
+      if(!saveConfig()){config_=previous;saveConfig();radio_.sendAck(f.mac,HC_NETWORK_POLICY,3,config_.revision,h->sequence);return;}
+      radio_.sendAck(f.mac,HC_NETWORK_POLICY,0,config_.revision,h->sequence);log(config_.internetAccessEnabled?"Direct Internet access enabled":"Direct Internet access disabled");return;
+    }
+    RegisteredDevice*target=devices_.byId(p->targetDeviceId);
+    if(!target||!radio_.sendNetworkPolicy(target->mac,p->targetDeviceId,p->internetAccessEnabled!=0)){radio_.sendAck(f.mac,HC_NETWORK_POLICY,1,config_.revision,h->sequence);return;}
+    radio_.sendAck(f.mac,HC_NETWORK_POLICY,0,config_.revision,h->sequence);return;
+  }
   if(h->type==HC_OTA_REQUEST&&f.length==sizeof(HCOtaRequestPacket)){
     const auto*p=(const HCOtaRequestPacket*)f.data;
     RegisteredDevice*target=p->targetDeviceId?devices_.byId(p->targetDeviceId):nullptr;
@@ -298,9 +289,10 @@ void CentralApp::startPairing(){pairing_=true;pairingUntil_=millis()+HC_PAIR_WIN
 void CentralApp::saveRoom(uint8_t id){const HCRoomConfig*r=rooms_.find(id);if(r){configStore_.saveRoom(*r);++config_.revision;saveConfig();}}
 bool CentralApp::saveConfig(){bool ok=configStore_.saveConfig(config_);if(ok)configValid_=true;return ok;}
 bool CentralApp::checkGithubUpdate(){
+  if(!config_.internetAccessEnabled)return false;
   if(WiFi.status()!=WL_CONNECTED)return false;
   WiFiClientSecure secure;
-  secure.setCACert(GITHUB_CA);
+  secure.useBuiltinCACertBundle();
   HTTPClient http;
   http.setTimeout(15000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
@@ -343,7 +335,7 @@ bool CentralApp::checkGithubUpdate(){
 bool CentralApp::downloadGithubUpdate(){
   if(!otaAvailable_||otaAssetUrl_.length()==0||relay_.isOn())return false;
   WiFiClientSecure secure;
-  secure.setCACert(GITHUB_CA);
+  secure.useBuiltinCACertBundle();
   HTTPClient http;
   http.setTimeout(30000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
@@ -388,6 +380,20 @@ void CentralApp::tickOta(){
   if((int32_t)(now-otaCheckAtMs_)<0)return;
   otaCheckAtMs_=now+3600000UL;
   if(checkGithubUpdate())downloadGithubUpdate();
+}
+void CentralApp::beginWeb(){
+#if defined(HC_PROFILE_CENTRAL)
+  if(!HC_WEB_USER[0]||strlen(HC_WEB_PASSWORD)<12)return;
+  auto authenticated=[this](){if(web_.authenticate(HC_WEB_USER,HC_WEB_PASSWORD))return true;web_.requestAuthentication();return false;};
+  web_.on("/",HTTP_GET,[this,authenticated](){
+    if(!authenticated())return;
+    String html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>CentralUnit</title><style>body{font:16px system-ui;background:#0b1220;color:#e5edf8;max-width:720px;margin:40px auto;padding:0 18px}section{background:#142033;border:1px solid #30425b;border-radius:12px;padding:18px}dt{color:#93a4ba}dd{margin:2px 0 12px;font-weight:600}.badge{color:#6ee7b7}a{color:#7dd3fc}</style></head><body><h1>CentralUnit</h1><section><dl>";
+    html+="<dt>Firmware</dt><dd>"+String(HC_FIRMWARE_VERSION)+"</dd><dt>Wi-Fi</dt><dd>"+(WiFi.status()==WL_CONNECTED?String(WiFi.SSID())+" · "+WiFi.localIP().toString():"Disconnected")+"</dd><dt>Direct Internet policy</dt><dd>"+String(config_.internetAccessEnabled?"Allowed":"Disabled")+"</dd><dt>Relay</dt><dd class='badge'>"+String(relay_.isOn()?"ON":"OFF")+"</dd><dt>Local temperature</dt><dd>"+(local_.valid?String(local_.temperatureC,1)+" &deg;C":"Unavailable")+"</dd><dt>Humidity</dt><dd>"+(local_.valid?String(local_.humidityPct,0)+"%":"Unavailable")+"</dd><dt>Uptime</dt><dd>"+String(millis()/1000UL)+" s</dd></dl></section><p>API: <a href='/api/status'>/api/status</a></p></body></html>";
+    web_.send(200,"text/html; charset=utf-8",html);
+  });
+  web_.on("/api/status",HTTP_GET,[this,authenticated](){if(!authenticated())return;String json="{\"device\":\"CentralUnit\",\"firmwareVersion\":\""+String(HC_FIRMWARE_VERSION)+"\",\"relayOn\":"+String(relay_.isOn()?"true":"false")+",\"temperature\":"+(local_.valid?String(local_.temperatureC,1):String("null"))+",\"humidity\":"+(local_.valid?String(local_.humidityPct,0):String("null"))+",\"wifiConnected\":"+String(WiFi.status()==WL_CONNECTED?"true":"false")+",\"ssid\":\""+WiFi.SSID()+"\",\"ip\":\""+WiFi.localIP().toString()+"\",\"rssi\":"+String(WiFi.RSSI())+",\"internetAccessEnabled\":"+String(config_.internetAccessEnabled?"true":"false")+",\"uptime\":"+String(millis()/1000UL)+"}";web_.send(200,"application/json; charset=utf-8",json);});
+  web_.begin();webReady_=true;Serial.println("[WEB] CentralUnit status page started");
+#endif
 }
 void CentralApp::cycleRoom(int direction){
   uint8_t ids[HC_MAX_ROOMS];uint8_t n=0;ids[n++]=0;for(uint8_t i=0;i<devices_.count();++i){const RegisteredDevice*d=devices_.byIndex(i);if(d&&rooms_.find(d->id))ids[n++]=d->id;}
