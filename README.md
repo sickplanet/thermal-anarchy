@@ -112,7 +112,7 @@ OTA is still a staged release feature rather than a guarantee: firmware images a
 
 ## GitHub Pages web flasher
 
-[web-flasher/](./web-flasher/) is a static browser installer deployed by [.github/workflows/pages.yml](./.github/workflows/pages.yml). Enable **GitHub Pages → Source: GitHub Actions** once in repository settings; later pushes publish the same page through the Pages workflow.
+[web-flasher/](./web-flasher/) is a static browser installer deployed by [.github/workflows/pages.yml](./.github/workflows/pages.yml). The live page is [https://sickplanet.github.io/thermal-anarchy/](https://sickplanet.github.io/thermal-anarchy/). GitHub Pages is configured to publish from GitHub Actions.
 
 The flasher:
 

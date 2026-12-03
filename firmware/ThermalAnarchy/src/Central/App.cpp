@@ -297,7 +297,7 @@ bool CentralApp::checkGithubUpdate(){
   HTTPClient http;
   http.setTimeout(15000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  String api="https://api.github.com/repos/sickplanet/thermal-anarchy/releases?per_page=20";
+  String api="https://api.github.com/repos/sickplanet/thermal-anarchy/tags?per_page=100";
   if(!http.begin(secure,api))return false;
   http.addHeader("Accept","application/vnd.github+json");
   http.addHeader("User-Agent","ThermalAnarchy-Central");
@@ -305,33 +305,36 @@ bool CentralApp::checkGithubUpdate(){
   if(code!=200){http.end();return false;}
   String body=http.getString();
   http.end();
+  String bestTag;
   int pos=0;
   while(pos<(int)body.length()){
-    int tagPos=body.indexOf("\"tag_name\":\"",pos);
+    int tagPos=body.indexOf("\"name\":\"",pos);
     if(tagPos<0)break;
-    int tagStart=tagPos+12,tagEnd=body.indexOf('"',tagStart);
+    int tagStart=tagPos+8,tagEnd=body.indexOf('"',tagStart);
     if(tagEnd<0)break;
     String tag=body.substring(tagStart,tagEnd);
-    int next=body.indexOf("\"tag_name\":\"",tagEnd);
-    if(next<0)next=body.length();
     bool devChannel=strncmp(HeatingSecrets::RELEASE_CHANNEL,"dev",3)==0;
-    if((devChannel&&tag.startsWith("dev-v"))||(!devChannel&&tag.startsWith("v")&&!tag.startsWith("dev-v"))){
-      String segment=body.substring(tagEnd,next);
-      int namePos=segment.indexOf("\"name\":\"Central-");
-      if(namePos>=0){
-        int urlPos=segment.lastIndexOf("\"url\":\"",namePos);
-        if(urlPos>=0){
-          int urlStart=urlPos+7,urlEnd=segment.indexOf('"',urlStart);
-          otaLatestTag_=tag;
-          otaAssetUrl_=segment.substring(urlStart,urlEnd);
-          otaAvailable_=otaAssetUrl_.length()>0&&tag!=String("dev-v")+HC_FIRMWARE_VERSION&&tag!=String("v")+HC_FIRMWARE_VERSION;
-          return otaAvailable_;
-        }
-      }
-    }
-    pos=next;
+    bool channelOk=devChannel?tag.startsWith("dev-v"):tag.startsWith("v")&&!tag.startsWith("dev-v");
+    if(channelOk&&(!bestTag.length()||tag>bestTag))bestTag=tag;
+    pos=tagEnd+1;
   }
-  return false;
+  if(!bestTag.length()||bestTag==String("dev-v")+HC_FIRMWARE_VERSION||bestTag==String("v")+HC_FIRMWARE_VERSION)return false;
+  if(!http.begin(secure,String("https://api.github.com/repos/sickplanet/thermal-anarchy/releases/tags/")+bestTag))return false;
+  http.addHeader("Accept","application/vnd.github+json");http.addHeader("User-Agent","ThermalAnarchy-Central");
+  code=http.GET();if(code!=200){http.end();return false;}
+  body=http.getString();http.end();
+  String profilePrefix="\"name\":\"Central-";
+  pos=body.indexOf(profilePrefix);String bestAssetUrl;
+  while(pos>=0){
+    int nameEnd=body.indexOf('"',pos+8);String assetName=body.substring(pos+8,nameEnd);
+    if(assetName.endsWith(".bin")&&!assetName.endsWith(".bootloader.bin")&&!assetName.endsWith(".partitions.bin")&&!assetName.endsWith(".boot-app0.bin")&&!assetName.endsWith(".littlefs.bin")){
+      int urlPos=body.lastIndexOf("\"url\":\"",pos);if(urlPos>=0){bestAssetUrl=body.substring(urlPos+7,body.indexOf('"',urlPos+7));break;}
+    }
+    pos=body.indexOf(profilePrefix,nameEnd);
+  }
+  otaLatestTag_=bestTag;otaAssetUrl_=bestAssetUrl;
+  otaAvailable_=otaAssetUrl_.length()>0&&bestTag!=String("dev-v")+HC_FIRMWARE_VERSION&&bestTag!=String("v")+HC_FIRMWARE_VERSION;
+  return otaAvailable_;
 }
 bool CentralApp::downloadGithubUpdate(){
   if(!otaAvailable_||otaAssetUrl_.length()==0||relay_.isOn())return false;

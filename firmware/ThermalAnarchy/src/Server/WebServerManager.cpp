@@ -79,62 +79,54 @@ bool HCWebServerManager::checkGithubUpdate(const char*profileOverride){
   if(repository.endsWith(".git"))repository.remove(repository.length()-4);
   while(repository.endsWith("/"))repository.remove(repository.length()-1);
   if(repository.indexOf('/')<1){otaStatus_="Invalid GitHub repository URL";return false;}
-  String api="https://api.github.com/repos/"+repository+"/releases?per_page=20";
-  if(!http.begin(secure,api)){otaStatus_="Unable to contact GitHub";return false;}
+  const bool dev=strcmp(app_->networkConfig().releaseChannel,"dev")==0;
+  String tagsApi="https://api.github.com/repos/"+repository+"/tags?per_page=100";
+  if(!http.begin(secure,tagsApi)){otaStatus_="Unable to contact GitHub tags API";return false;}
   http.addHeader("Accept","application/vnd.github+json");
   http.addHeader("User-Agent","ThermalAnarchy-ESP32");
   int code=http.GET();
   if(code!=200){otaStatus_="GitHub request failed: "+http.errorToString(code)+ " ("+String(code)+")";http.end();return false;}
-  String body=http.getString();
+  String tagsBody=http.getString();
   http.end();
-  if(body.length()<16){otaStatus_="Empty GitHub response";return false;}
-  const bool dev=strcmp(app_->networkConfig().releaseChannel,"dev")==0;
+  String bestTag;
   int pos=0;
-  while(pos<(int)body.length()){
-    int tagPos=body.indexOf("\"tag_name\":\"",pos);
-    if(tagPos<0)break;
-    int tagStart=tagPos+12;
-    int tagEnd=body.indexOf('"',tagStart);
-    if(tagEnd<0)break;
-    String tag=body.substring(tagStart,tagEnd);
-    int nextRelease=body.indexOf("\"tag_name\":\"",tagEnd);
-    if(nextRelease<0)nextRelease=body.length();
+  while(pos<(int)tagsBody.length()){
+    int namePos=tagsBody.indexOf("\"name\":\"",pos);
+    if(namePos<0)break;
+    int valueStart=namePos+8,valueEnd=tagsBody.indexOf('"',valueStart);
+    if(valueEnd<0)break;
+    String tag=tagsBody.substring(valueStart,valueEnd);
     bool channelOk=dev?tag.startsWith("dev-v"):tag.startsWith("v")&&!tag.startsWith("dev-v");
-    if(channelOk){
-      String segment=body.substring(tagEnd,nextRelease);
-#if defined(HC_PROFILE_CENTRAL_SERVER)
-      const char*profile=profileOverride?profileOverride:"CentralServer";
-#else
-      const char*profile=profileOverride?profileOverride:"Server";
-#endif
-      int namePos=segment.indexOf(String("\"name\":\"")+profile+"-");
-      if(namePos>=0){
-        int urlPos=segment.lastIndexOf("\"url\":\"",namePos);
-        if(urlPos>=0){
-          int urlStart=urlPos+7;
-          int urlEnd=segment.indexOf('"',urlStart);
-          otaLatestTag_=tag;
-          otaLatestAssetUrl_=segment.substring(urlStart,urlEnd);
-          int fsNamePos=segment.indexOf(String("\"name\":\"")+profile+"-");
-          while(fsNamePos>=0){
-            int fsNameEnd=segment.indexOf('"',fsNamePos+8);
-            String assetName=segment.substring(fsNamePos+8,fsNameEnd);
-            if(assetName.endsWith(".littlefs.bin")){
-              int fsUrlPos=segment.lastIndexOf("\"url\":\"",fsNamePos);
-              if(fsUrlPos>=0)otaLatestLittleFsUrl_=segment.substring(fsUrlPos+7,segment.indexOf('"',fsUrlPos+7));
-              break;
-            }
-            fsNamePos=segment.indexOf(String("\"name\":\"")+profile+"-",fsNameEnd);
-          }
-          otaAvailable_=otaLatestTag_.length()>0;
-          otaStatus_=otaAvailable_?"Update available: "+otaLatestTag_: "No compatible release";
-          return otaAvailable_;
-        }
-      }
-    }
-    pos=nextRelease;
+    if(channelOk&&(!bestTag.length()||tag>bestTag))bestTag=tag;
+    pos=valueEnd+1;
   }
-  otaStatus_="No compatible "+String(dev?"dev":"stable")+" release";
+  if(!bestTag.length()){otaStatus_="No compatible "+String(dev?"dev":"stable")+" tag";return false;}
+  String releaseApi="https://api.github.com/repos/"+repository+"/releases/tags/"+bestTag;
+  if(!http.begin(secure,releaseApi)){otaStatus_="Unable to open GitHub release";return false;}
+  http.addHeader("Accept","application/vnd.github+json");http.addHeader("User-Agent","ThermalAnarchy-ESP32");
+  code=http.GET();
+  if(code!=200){otaStatus_="GitHub release HTTP "+String(code);http.end();return false;}
+  String releaseBody=http.getString();http.end();
+#if defined(HC_PROFILE_CENTRAL_SERVER)
+  const char*profile=profileOverride?profileOverride:"CentralServer";
+#else
+  const char*profile=profileOverride?profileOverride:"Server";
+#endif
+  String profilePrefix=String("\"name\":\"")+profile+"-";
+  pos=releaseBody.indexOf(profilePrefix);
+  while(pos>=0){
+    int nameEnd=releaseBody.indexOf('"',pos+8);
+    String assetName=releaseBody.substring(pos+8,nameEnd);
+    int urlPos=releaseBody.lastIndexOf("\"url\":\"",pos),urlStart=urlPos+7,urlEnd=releaseBody.indexOf('"',urlStart);
+    if(urlPos>=0&&assetName.endsWith(".littlefs.bin"))otaLatestLittleFsUrl_=releaseBody.substring(urlStart,urlEnd);
+    else if(urlPos>=0&&assetName.endsWith(".bin")&&!assetName.endsWith(".bootloader.bin")&&!assetName.endsWith(".partitions.bin")&&!assetName.endsWith(".boot-app0.bin"))otaLatestAssetUrl_=releaseBody.substring(urlStart,urlEnd);
+    pos=releaseBody.indexOf(profilePrefix,nameEnd);
+  }
+  otaLatestTag_=bestTag;
+  if(otaLatestAssetUrl_.length()){
+    otaAvailable_=true;otaStatus_="Update available: "+bestTag;return true;
+  }
+  otaStatus_="Release "+bestTag+" has no "+String(profile)+" application asset";
   return false;
 }
 
